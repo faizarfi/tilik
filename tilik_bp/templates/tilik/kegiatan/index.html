@@ -1,0 +1,153 @@
+{% extends "tilik/layouts/app.html" %}
+{% from "tilik/components/macros.html" import badge, pagination %}
+
+{% block title %}Laporan Pendataan SPKRT{% endblock %}
+{% block page_title %}Laporan Pendataan SPKRT{% endblock %}
+{% block page_subtitle %}Catatan kunjungan lapangan PPL &amp; pengawasan PML lengkap dengan tanda tangan dan 2 foto kegiatan siap cetak PDF resmi{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    {% if tilik_user.has_role(['admin', 'pml', 'ppl']) %}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-[#D6D3D1]">Buat laporan perjalanan baru atau unduh PDF resmi dari daftar di bawah.</p>
+        <a href="{{ url_for('tilik.kegiatan_create') }}"
+           class="tilik-btn-primary min-h-[52px] shrink-0 px-5 text-base font-bold">
+            <i data-lucide="plus" class="h-5 w-5" aria-hidden="true"></i>
+            <span>Buat Laporan Baru</span>
+        </a>
+    </div>
+    {% endif %}
+
+    <search>
+        <form method="get" action="{{ url_for('tilik.kegiatan_index') }}" class="tilik-card space-y-3 p-5">
+            <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+                <div>
+                    <label for="fk-peran" class="block text-sm font-semibold text-[#E7E5E4]">Peran Petugas</label>
+                    <select id="fk-peran" name="peran" class="tilik-input mt-1 min-h-[48px] text-base sm:text-sm">
+                        <option value="">Semua Peran</option>
+                        <option value="ppl" {{ 'selected' if filters.get('peran') == 'ppl' else '' }}>PPL</option>
+                        <option value="pml" {{ 'selected' if filters.get('peran') == 'pml' else '' }}>PML</option>
+                        <option value="admin" {{ 'selected' if filters.get('peran') == 'admin' else '' }}>Admin</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="fk-kec" class="block text-sm font-semibold text-[#E7E5E4]">Kecamatan</label>
+                    <select id="fk-kec" name="kecamatan" class="tilik-input mt-1 min-h-[48px] text-base sm:text-sm">
+                        <option value="">Semua Kecamatan</option>
+                        {% for kec in kecamatans %}
+                        <option value="{{ kec }}" {{ 'selected' if filters.get('kecamatan') == kec else '' }}>{{ kec }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="fk-nks" class="block text-sm font-semibold text-[#E7E5E4]">Kode NKS</label>
+                    <select id="fk-nks" name="nks_id" class="tilik-input mt-1 min-h-[48px] text-base sm:text-sm">
+                        <option value="">Semua NKS</option>
+                        {% for n in nks_list %}
+                        <option value="{{ n.id }}" {{ 'selected' if filters.get('nks_id')|string == n.id|string else '' }}>{{ n.kode_nks }} ({{ n.kecamatan }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="fk-search" class="block text-sm font-semibold text-[#E7E5E4]">Cari Petugas / Kecamatan</label>
+                    <input id="fk-search" name="search" type="text" value="{{ filters.get('search', '') }}" placeholder="Nama petugas / kecamatan"
+                           class="tilik-input mt-1 min-h-[48px] text-base sm:text-sm">
+                </div>
+                <div class="flex items-end gap-2">
+                    <button type="submit" class="tilik-btn-gold min-h-[48px] flex-1 text-base sm:text-sm">
+                        <i data-lucide="search" class="h-4 w-4" aria-hidden="true"></i>
+                        <span>Cari</span>
+                    </button>
+                    <a href="{{ url_for('tilik.kegiatan_index') }}" class="tilik-btn-secondary min-h-[48px] text-base sm:text-sm">Reset</a>
+                </div>
+            </div>
+            <div class="flex justify-end border-t border-[#2E271F] pt-2.5 text-sm text-[#D6D3D1]">
+                <span>Menampilkan {{ reports.items | length }} dari {{ reports.total }} laporan</span>
+            </div>
+        </form>
+    </search>
+
+    {% if not reports.items %}
+    <div class="tilik-card space-y-3 p-8 text-center">
+        <p class="text-base font-bold text-[#F5F5F4]">Belum ada Laporan Pendataan SPKRT yang tercatat.</p>
+        <p class="text-sm text-[#D6D3D1]">
+            Petugas PPL atau PML dapat mengisi laporan kunjungan beserta tanda tangan dan 2 foto bukti kegiatan di sini.
+        </p>
+        {% if tilik_user.has_role(['admin', 'pml', 'ppl']) %}
+        <a href="{{ url_for('tilik.kegiatan_create') }}" class="tilik-btn-primary min-h-[52px] px-6 text-base font-bold">
+            Buat Laporan Pertama
+        </a>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="space-y-4">
+        {% for rep in reports.items %}
+        <article class="tilik-card space-y-4 p-5 sm:p-6">
+            <div class="flex flex-col gap-3 border-b border-[#2E271F] pb-3 sm:flex-row sm:items-start sm:justify-between">
+                <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        {{ badge('info' if rep.peran_pelapor == 'pml' else 'warning', rep.peran_label()) }}
+                        {% if rep.nks %}
+                        <span class="rounded-lg border border-[#CA8A04]/70 bg-[#261E11] px-2.5 py-0.5 text-xs font-bold text-[#FDE68A]">
+                            NKS {{ rep.nks.kode_nks }}
+                        </span>
+                        {% endif %}
+                        <span class="text-sm font-semibold text-[#D6D3D1]">Kecamatan {{ rep.kecamatan }}</span>
+                    </div>
+                    <h2 class="text-lg font-bold text-[#F5F5F4]">{{ rep.nama_petugas }}</h2>
+                    <p class="text-sm text-[#D6D3D1]">
+                        Kunjungan: <strong class="text-[#FBBF24]">{{ rep.tanggal_kunjungan | id_dt('full_date') }}</strong>
+                        · Anggaran: {{ rep.anggaran_membiayai }}
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <a href="{{ url_for('tilik.kegiatan_pdf', report_id=rep.id) }}"
+                       class="tilik-btn-gold min-h-[48px] px-4 text-sm font-bold">
+                        <i data-lucide="file-down" class="h-4 w-4" aria-hidden="true"></i>
+                        <span>Unduh PDF Resmi</span>
+                    </a>
+                    {% if rep.can_be_edited_by(tilik_user) %}
+                    <a href="{{ url_for('tilik.kegiatan_edit', report_id=rep.id) }}"
+                       class="tilik-btn-secondary min-h-[48px] px-4 text-sm">
+                        <span>Ubah</span>
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
+                <div class="tilik-surface p-3.5">
+                    <p class="text-xs font-bold uppercase tracking-wide text-[#FBBF24]">Ringkasan Kegiatan</p>
+                    {% set first_item = rep.kegiatan_items_list[0] if rep.kegiatan_items_list else {} %}
+                    <p class="mt-1 font-semibold text-[#F5F5F4]">{{ first_item.get('tempat', '-') }}</p>
+                    <p class="mt-0.5 text-[#D6D3D1]">{{ first_item.get('detail', '-') }}</p>
+                </div>
+                <div class="tilik-surface p-3.5">
+                    <p class="text-xs font-bold uppercase tracking-wide text-[#FBBF24]">Pejabat Dikunjungi</p>
+                    <p class="mt-1 font-semibold text-[#F5F5F4]">{{ rep.nama_pejabat or '-' }}</p>
+                    <p class="mt-0.5 text-[#D6D3D1]">{{ rep.jabatan_pejabat or 'Jabatan belum diisi' }}</p>
+                </div>
+                <div class="tilik-surface p-3.5">
+                    <p class="text-xs font-bold uppercase tracking-wide text-[#FBBF24]">Kelengkapan Lampiran</p>
+                    <div class="mt-1.5 flex flex-wrap gap-2 text-xs font-semibold">
+                        <span class="rounded-md px-2 py-1 {{ 'bg-[#0D2418] text-[#86EFAC]' if rep.signature_path else 'bg-[#211E1A] text-[#B8B0A4]' }}">
+                            {{ 'Tanda Tangan Ada' if rep.signature_path else 'Belum TTD' }}
+                        </span>
+                        <span class="rounded-md px-2 py-1 {{ 'bg-[#0D2418] text-[#86EFAC]' if rep.foto_1_path else 'bg-[#211E1A] text-[#B8B0A4]' }}">
+                            {{ 'Foto 1 Ada' if rep.foto_1_path else 'Foto 1 Kosong' }}
+                        </span>
+                        <span class="rounded-md px-2 py-1 {{ 'bg-[#0D2418] text-[#86EFAC]' if rep.foto_2_path else 'bg-[#211E1A] text-[#B8B0A4]' }}">
+                            {{ 'Foto 2 Ada' if rep.foto_2_path else 'Foto 2 Kosong' }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+
+    <div>{{ pagination(reports) }}</div>
+    {% endif %}
+</div>
+{% endblock %}

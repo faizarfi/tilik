@@ -1,0 +1,50 @@
+{% extends "tilik/layouts/app.html" %}
+
+{% block title %}Edit Sampel #{{ sampel.no_urut_sampel }}{% endblock %}
+{% block page_title %}Edit Informasi Sampel{% endblock %}
+{% block page_subtitle %}NKS {{ sampel.nks.kode_nks if sampel.nks else sampel.nks_id }} - {{ sampel.bulan }}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-xl">
+    <div class="mb-4">
+        <a href="{{ url_for('tilik.sampel_show', sampel_id=sampel.id) }}" class="tilik-btn-secondary text-xs">
+            &larr; Kembali ke Detail Sampel
+        </a>
+    </div>
+
+    <div class="tilik-card p-6">
+        <h2 class="text-base font-bold text-[#FBBF24]">Ubah Jenis dan Nomor Urut Sampel</h2>
+        <p class="mt-1 text-xs text-[#D6D3D1]">Perubahan ini tetap mempertahankan posisi dan waktu posisi terakhir dokumen.</p>
+
+        <form method="post" action="{{ url_for('tilik.sampel_edit', sampel_id=sampel.id) }}" class="mt-5 space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div>
+                <label for="jenis" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Jenis Sampel</label>
+                {% set cur_jenis = old('jenis', sampel.jenis) %}
+                <select id="jenis" name="jenis" required class="tilik-input w-full text-xs">
+                    {% for jk, jl in jenis_list.items() %}
+                    <option value="{{ jk }}" {{ 'selected' if cur_jenis == jk else '' }}>{{ jl }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="no_urut_sampel" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Nomor Urut Sampel</label>
+                <input id="no_urut_sampel"
+                       name="no_urut_sampel"
+                       type="text"
+                       required
+                       maxlength="10"
+                       value="{{ old('no_urut_sampel', sampel.no_urut_sampel) }}"
+                       class="tilik-input w-full text-xs">
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <a href="{{ url_for('tilik.sampel_show', sampel_id=sampel.id) }}" class="tilik-btn-secondary text-xs">Batal</a>
+                <button type="submit" class="tilik-btn-primary text-xs">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,112 @@
+{% from "tilik/pdf/_header.html" import pdf_base_styles, pdf_header %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <title>Laporan Monitoring SPKRT 2027</title>
+    <style>{{ pdf_base_styles('landscape') }}</style>
+</head>
+<body>
+{{ pdf_header('LAPORAN MONITORING & PROGRESS SPKRT 2027', 'Rekap Mingguan Kualitas Data, Wilayah Kecamatan, dan Kinerja Operator', logo_data_uri, generated_at, viewer) }}
+
+<div class="section-title">1. Ringkasan Kualitas Mingguan</div>
+<table class="kpi-table">
+    <tr>
+        <td>
+            <div class="kpi-val">{{ weekly_summary.total_active }}</div>
+            <div class="kpi-lbl">Total Sampel Aktif</div>
+        </td>
+        <td>
+            <div class="kpi-val">{{ weekly_summary.clean_count }} ({{ weekly_summary.clean_percent ~ '%' if weekly_summary.clean_percent is not none else '-' }})</div>
+            <div class="kpi-lbl">Status Clean Webentry</div>
+        </td>
+        <td>
+            <div class="kpi-val">{{ weekly_summary.error_count }}</div>
+            <div class="kpi-lbl">Dokumen Error</div>
+        </td>
+        <td>
+            <div class="kpi-val">{{ weekly_summary.unconfirmed_warnings }}</div>
+            <div class="kpi-lbl">Warning Belum Konfirmasi</div>
+        </td>
+        <td>
+            <div class="kpi-val">{{ weekly_summary.pml_sla_percent ~ '%' if weekly_summary.pml_sla_percent is not none else '-' }}</div>
+            <div class="kpi-lbl">SLA PML (maks. 1 Hari Kerja)</div>
+        </td>
+        <td>
+            <div class="kpi-val">{{ weekly_summary.batch_complete }}</div>
+            <div class="kpi-lbl">Batch Lengkap / Selesai</div>
+        </td>
+    </tr>
+</table>
+
+<div class="section-title">2. Rekapitulasi Progress per Kecamatan</div>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th style="width: 4%;">No</th>
+            <th style="width: 22%;">Kecamatan</th>
+            <th style="width: 9%;">Jml NKS</th>
+            <th style="width: 11%;">Total Sampel</th>
+            <th style="width: 12%;">Di Pengolahan</th>
+            <th style="width: 11%;">Tertahan (&gt;3h)</th>
+            <th style="width: 13%;">Clean Webentry</th>
+            <th style="width: 8%;">Error</th>
+            <th style="width: 10%;">Warn Belum Konf.</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% if kecamatan_summary %}
+            {% for row in kecamatan_summary %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td><strong>{{ row.kecamatan }}</strong></td>
+                <td>{{ row.nks_count }}</td>
+                <td>{{ row.total_dokumen }}</td>
+                <td>{{ row.di_pengolahan }}</td>
+                <td>{{ row.stalled_count }}</td>
+                <td>{{ (row.clean_count or 0) ~ ' (' ~ (row.clean_percent or 0) ~ '%)' if row.has_webentry_data else 'Belum Sinkron' }}</td>
+                <td>{{ row.error_count if row.has_webentry_data else '-' }}</td>
+                <td>{{ row.unconfirmed_warnings }}</td>
+            </tr>
+            {% endfor %}
+        {% else %}
+            <tr><td colspan="9" style="text-align: center;">Tidak ada data kecamatan.</td></tr>
+        {% endif %}
+    </tbody>
+</table>
+
+<div class="section-title">3. Rincian Operator per NKS</div>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th style="width: 4%;">No</th>
+            <th style="width: 22%;">Nama Operator</th>
+            <th style="width: 12%;">Kode NKS</th>
+            <th style="width: 18%;">Kecamatan</th>
+            <th style="width: 12%;">Di Pengolahan</th>
+            <th style="width: 14%;">Clean Webentry</th>
+            <th style="width: 8%;">Error</th>
+            <th style="width: 10%;">Umur Error</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% if operator_rows %}
+            {% for assign in operator_rows %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ assign.user.name if assign.user else '-' }}</td>
+                <td><strong>{{ assign.nks.kode_nks if assign.nks else assign.nks_id }}</strong></td>
+                <td>{{ assign.nks.kecamatan if assign.nks else '-' }}</td>
+                <td>{{ assign.dokumen_diproses }} / {{ assign.total_dokumen }}</td>
+                <td>{{ (assign.clean_count or 0) ~ ' (' ~ (assign.clean_percent or 0) ~ '%)' if assign.has_webentry_data else 'Belum Sinkron' }}</td>
+                <td>{{ assign.error_count if assign.has_webentry_data else '-' }}</td>
+                <td>{{ assign.umur_error_hari ~ ' hari' if assign.umur_error_hari is not none else '-' }}</td>
+            </tr>
+            {% endfor %}
+        {% else %}
+            <tr><td colspan="8" style="text-align: center;">Tidak ada data operator.</td></tr>
+        {% endif %}
+    </tbody>
+</table>
+</body>
+</html>

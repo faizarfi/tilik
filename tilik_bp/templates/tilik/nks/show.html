@@ -1,0 +1,155 @@
+{% extends "tilik/layouts/app.html" %}
+{% from "tilik/components/macros.html" import badge, pagination %}
+
+{% block title %}NKS {{ nks.kode_nks }}{% endblock %}
+{% block page_title %}Detail NKS {{ nks.kode_nks }}{% endblock %}
+{% block page_subtitle %}Kecamatan {{ nks.kecamatan }} - Daftar sampel aktif dan penugasan petugas{% endblock %}
+
+{% block content %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <a href="{{ url_for('tilik.nks_index') }}" class="tilik-btn-secondary text-sm">
+        &larr; Kembali ke Daftar NKS
+    </a>
+    <div class="flex flex-wrap gap-2">
+        {% if tilik_user.has_role(['admin', 'pml', 'operator', 'ppl']) %}
+        <a href="{{ url_for('tilik.laporan_posisi', nks_id=nks.id) }}" class="tilik-btn-primary text-sm">
+            Laporkan Posisi NKS Ini
+        </a>
+        {% endif %}
+        {% if tilik_user.has_role(['admin', 'supervisor', 'pj_spkrt', 'pml', 'operator']) %}
+        <a href="{{ url_for('tilik.batch_index', nks_id=nks.id) }}" class="tilik-btn-gold text-sm">
+            Kelengkapan Batch
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="tilik-card mb-5 p-5">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+            <p class="text-[11px] font-semibold uppercase text-[#B8B0A4]">Kode NKS</p>
+            <p class="mt-1 text-lg font-extrabold text-[#FBBF24]">{{ nks.kode_nks }}</p>
+        </div>
+        <div>
+            <p class="text-[11px] font-semibold uppercase text-[#B8B0A4]">Kecamatan</p>
+            <p class="mt-1 text-sm font-bold text-[#F5F5F4]">{{ nks.kecamatan }}</p>
+        </div>
+        <div>
+            <p class="text-[11px] font-semibold uppercase text-[#B8B0A4]">Kode PPL</p>
+            <p class="mt-1 font-mono text-sm font-semibold text-[#E7E5E4]">{{ nks.ppl_kode or '-' }}</p>
+        </div>
+        <div>
+            <p class="text-[11px] font-semibold uppercase text-[#B8B0A4]">Status NKS</p>
+            <div class="mt-1">{{ badge('success' if nks.status == 'aktif' else 'neutral', nks.status | upper) }}</div>
+        </div>
+    </div>
+
+    <div class="mt-4 border-t border-[#2E271F] pt-4">
+        <p class="mb-2 text-xs font-bold text-[#D6D3D1]">Petugas Terhubung</p>
+        <div class="flex flex-wrap gap-2">
+            {% if nks.active_assignments %}
+                {% for assign in nks.active_assignments %}
+                <div class="rounded-xl border border-[#3B3228] bg-[#12100E] px-3 py-2 text-xs">
+                    <span class="font-bold text-[#FBBF24]">{{ assign.role_label() }}:</span>
+                    <span class="text-[#F5F5F4]">{{ assign.user.name if assign.user else '-' }}</span>
+                    {% if assign.user and assign.user.kode_petugas %}
+                    <span class="ml-1 font-mono text-[11px] text-[#B8B0A4]">({{ assign.user.kode_petugas }})</span>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-xs text-[#B8B0A4]">Belum ada penugasan aktif.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="hidden md:block overflow-x-auto rounded-2xl border border-[#2E271F] bg-[#181614] shadow-[0_12px_32px_-16px_rgba(0,0,0,0.85)]">
+    <table class="min-w-full divide-y divide-[#2E271F] text-left text-sm text-[#F5F5F4]">
+        <thead class="bg-[#12100E] text-xs font-bold uppercase text-[#FBBF24]">
+            <tr>
+                <th class="px-4 py-3">Bulan</th>
+                <th class="px-4 py-3">No. Urut</th>
+                <th class="px-4 py-3">Jenis</th>
+                <th class="px-4 py-3">Posisi</th>
+                <th class="px-4 py-3">Pemegang</th>
+                <th class="px-4 py-3">Lama di Posisi</th>
+                <th class="px-4 py-3 text-right">Aksi</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-[#2E271F] bg-[#181614]">
+            {% if sampels.items %}
+                {% for s in sampels.items %}
+                <tr class="hover:bg-[#211E1A]">
+                    <td class="px-4 py-3 font-medium text-[#E7E5E4]">{{ s.bulan }}</td>
+                    <td class="px-4 py-3 font-mono font-bold text-[#FBBF24]">{{ s.no_urut_sampel }}</td>
+                    <td class="px-4 py-3">{{ badge('navy' if s.jenis == 'utama' else 'warning', s.jenis_label()) }}</td>
+                    <td class="px-4 py-3">{{ badge(s.posisi, s.posisi_label()) }}</td>
+                    <td class="px-4 py-3 text-[#E7E5E4]">{{ s.holder_display() }}</td>
+                    <td class="px-4 py-3">
+                        {% if s.is_stalled() %}
+                        {{ badge('danger', s.days_at_current_position() ~ ' hari (Tertahan)') }}
+                        {% else %}
+                        {{ badge('normal', s.days_at_current_position() ~ ' hari') }}
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                        <div class="inline-flex items-center gap-2">
+                            {% if can_report_position(tilik_user, s) %}
+                            <a href="{{ url_for('tilik.laporan_posisi', nks_id=s.nks_id, bulan=s.bulan, no_urut_sampel=s.no_urut_sampel) }}"
+                               class="rounded-md border border-[#CA8A04]/70 bg-[#261E11] px-2.5 py-1 text-xs font-semibold text-[#FDE68A] hover:bg-[#CA8A04] hover:text-[#11100E]">
+                                Lapor
+                            </a>
+                            {% endif %}
+                            <a href="{{ url_for('tilik.sampel_show', sampel_id=s.id) }}" class="text-xs font-semibold text-[#FDBA74] hover:underline">Detail</a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            {% else %}
+                <tr>
+                    <td colspan="7" class="px-4 py-6 text-center text-sm text-[#B8B0A4]">Tidak ada sampel aktif.</td>
+                </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+
+<div class="space-y-3 md:hidden">
+    {% if sampels.items %}
+        {% for s in sampels.items %}
+        <div class="tilik-card space-y-3 p-4">
+            <div class="flex items-start justify-between gap-2">
+                <div>
+                    <p class="text-base font-bold text-[#FBBF24]">Sampel #{{ s.no_urut_sampel }} ({{ s.bulan }})</p>
+                    <p class="text-xs text-[#D6D3D1]">{{ s.jenis_label() }} | {{ s.holder_display() }}</p>
+                </div>
+                {{ badge(s.posisi, s.posisi_label()) }}
+            </div>
+            <div class="flex items-center justify-between border-t border-[#2E271F] pt-3 text-xs">
+                <span>
+                    {% if s.is_stalled() %}
+                    {{ badge('danger', s.days_at_current_position() ~ ' hari (Tertahan)') }}
+                    {% else %}
+                    {{ badge('normal', s.days_at_current_position() ~ ' hari') }}
+                    {% endif %}
+                </span>
+                <div class="flex gap-2">
+                    {% if can_report_position(tilik_user, s) %}
+                    <a href="{{ url_for('tilik.laporan_posisi', nks_id=s.nks_id, bulan=s.bulan, no_urut_sampel=s.no_urut_sampel) }}"
+                       class="tilik-btn-primary text-xs">Lapor</a>
+                    {% endif %}
+                    <a href="{{ url_for('tilik.sampel_show', sampel_id=s.id) }}" class="tilik-btn-secondary text-xs">Detail</a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="tilik-card p-6 text-center text-sm text-[#B8B0A4]">Tidak ada sampel aktif.</div>
+    {% endif %}
+</div>
+
+<div class="pb-3">
+    {{ pagination(sampels) }}
+</div>
+{% endblock %}

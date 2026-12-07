@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}Masuk{% endblock %} | TILIK-SPKRT 2027</title>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('tilik.static', filename='favicon.ico') }}">
+    <link rel="icon" type="image/png" href="{{ url_for('tilik.static', filename='images/tilik-logo-mark.png') }}">
+    <link rel="stylesheet" href="{{ url_for('tilik.static', filename='build/assets/app-k-H06IGb.css') }}">
+    <script defer src="{{ url_for('tilik.static', filename='build/assets/app-Cm_vXkXI.js') }}"></script>
+</head>
+<body class="min-h-dvh bg-[#0D0C0B] text-[#F5F5F4] antialiased overflow-x-hidden">
+    <main class="min-h-dvh w-full">
+        {% block content %}{% endblock %}
+    </main>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

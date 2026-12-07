@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+*.log
+storage_private/field-reports/photos/*
+storage_private/field-reports/signatures/*
+storage_private/proofs/batches/*
+storage_private/proofs/incidents/*
+!storage_private/.htaccess
+!storage_private/field-reports/photos/.gitkeep
+!storage_private/field-reports/signatures/.gitkeep

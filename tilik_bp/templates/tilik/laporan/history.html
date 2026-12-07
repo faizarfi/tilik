@@ -1,0 +1,128 @@
+{% extends "tilik/layouts/app.html" %}
+{% from "tilik/components/macros.html" import badge, pagination %}
+
+{% block title %}Riwayat Posisi Dokumen{% endblock %}
+{% block page_title %}Riwayat Pergerakan Posisi{% endblock %}
+{% block page_subtitle %}Jejak audit lengkap perpindahan posisi dokumen sampel SPKRT 2027{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+    <div class="tilik-card p-4 sm:p-6">
+        <search>
+            <form method="get" action="{{ url_for('tilik.laporan_history') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <div>
+                    <label for="hist-search" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Cari NKS / No. Urut / Pelapor</label>
+                    <input id="hist-search" name="search" type="text" value="{{ filters.get('search', '') }}" placeholder="Kata kunci..." class="tilik-input w-full text-base sm:text-sm">
+                </div>
+                <div>
+                    <label for="hist-nks" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">NKS</label>
+                    <select id="hist-nks" name="nks_id" class="tilik-input w-full text-base sm:text-sm">
+                        <option value="">Semua NKS</option>
+                        {% for n in nks_list %}
+                        <option value="{{ n.id }}" {{ 'selected' if filters.get('nks_id')|string == n.id|string else '' }}>{{ n.kode_nks }} ({{ n.kecamatan }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="hist-bulan" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Bulan / Blok</label>
+                    <select id="hist-bulan" name="bulan" class="tilik-input w-full text-base sm:text-sm">
+                        <option value="">Semua Bulan</option>
+                        {% for bln in bulans %}
+                        <option value="{{ bln }}" {{ 'selected' if filters.get('bulan') == bln else '' }}>{{ bln }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="hist-posisi" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Posisi Baru</label>
+                    <select id="hist-posisi" name="posisi_baru" class="tilik-input w-full text-base sm:text-sm">
+                        <option value="">Semua Posisi</option>
+                        {% for pk, pl in posisi_list.items() %}
+                        <option value="{{ pk }}" {{ 'selected' if filters.get('posisi_baru') == pk else '' }}>{{ pl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="flex flex-wrap items-end gap-2">
+                    <button type="submit" class="tilik-btn-gold flex-1 text-sm">Saring</button>
+                    <a href="{{ url_for('tilik.laporan_history') }}" class="tilik-btn-secondary text-sm">Reset</a>
+                    <a href="{{ url_with_query('tilik.laporan_pdf', page=None) }}" class="tilik-btn-primary text-sm">PDF</a>
+                </div>
+            </form>
+        </search>
+    </div>
+
+    <div class="hidden md:block overflow-x-auto rounded-2xl border border-[#2E271F] bg-[#181614] shadow-[0_12px_32px_-16px_rgba(0,0,0,0.85)]">
+        <table class="min-w-full divide-y divide-[#2E271F] text-left text-sm text-[#F5F5F4]">
+            <thead class="bg-[#12100E] text-xs font-bold uppercase text-[#FBBF24]">
+                <tr>
+                    <th class="px-4 py-3">Waktu</th>
+                    <th class="px-4 py-3">NKS</th>
+                    <th class="px-4 py-3">Bulan / No. Urut</th>
+                    <th class="px-4 py-3">Perpindahan</th>
+                    <th class="px-4 py-3">Dilaporkan Oleh</th>
+                    <th class="px-4 py-3">Keterangan</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[#2E271F] bg-[#181614]">
+                {% if logs.items %}
+                    {% for log in logs.items %}
+                    <tr class="hover:bg-[#211E1A]">
+                        <td class="px-4 py-3 whitespace-nowrap text-[#D6D3D1]">{{ log.changed_at | id_dt('short') }}</td>
+                        <td class="px-4 py-3 font-semibold text-[#FBBF24]">
+                            {{ log.sampel.nks.kode_nks if log.sampel and log.sampel.nks else '-' }}
+                        </td>
+                        <td class="px-4 py-3">
+                            {% if log.sampel %}
+                            <a href="{{ url_for('tilik.sampel_show', sampel_id=log.sampel.id) }}" class="font-semibold text-[#F5F5F4] hover:text-[#FBBF24] hover:underline">
+                                {{ log.sampel.bulan }} - #{{ log.sampel.no_urut_sampel }}
+                            </a>
+                            {% else %}-{% endif %}
+                        </td>
+                        <td class="px-4 py-3">
+                            {{ badge(log.posisi_lama, log.posisi_lama_label()) }}
+                            <span class="mx-1 text-[#B8B0A4]">&rarr;</span>
+                            {{ badge(log.posisi_baru, log.posisi_baru_label()) }}
+                        </td>
+                        <td class="px-4 py-3 text-[#E7E5E4]">{{ log.dilaporkan_oleh }}</td>
+                        <td class="px-4 py-3 text-[#D6D3D1]">{{ log.keterangan or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="px-4 py-6 text-center text-sm text-[#B8B0A4]">Belum ada catatan riwayat posisi.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="space-y-3 md:hidden">
+        {% if logs.items %}
+            {% for log in logs.items %}
+            <div class="tilik-card space-y-2 p-4 text-sm">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-[#FBBF24]">
+                        NKS {{ log.sampel.nks.kode_nks if log.sampel and log.sampel.nks else '-' }} · #{{ log.sampel.no_urut_sampel if log.sampel else '-' }}
+                    </span>
+                    <span class="text-xs text-[#B8B0A4]">{{ log.changed_at | id_dt('short') }}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    {{ badge(log.posisi_lama, log.posisi_lama_label()) }}
+                    <span class="text-[#B8B0A4]">&rarr;</span>
+                    {{ badge(log.posisi_baru, log.posisi_baru_label()) }}
+                </div>
+                <p class="text-xs text-[#D6D3D1]">Pelapor: <strong class="text-[#F5F5F4]">{{ log.dilaporkan_oleh }}</strong></p>
+                {% if log.keterangan %}
+                <p class="rounded-lg border border-[#2E271F] bg-[#12100E] p-2 text-xs text-[#E7E5E4]">{{ log.keterangan }}</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="tilik-card p-6 text-center text-sm text-[#B8B0A4]">Belum ada catatan riwayat posisi.</div>
+        {% endif %}
+    </div>
+
+    <div class="pb-3">
+        {{ pagination(logs) }}
+    </div>
+</div>
+{% endblock %}

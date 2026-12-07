@@ -1,0 +1,72 @@
+{% extends "tilik/layouts/app.html" %}
+
+{% block title %}Tambah Pengguna | Admin{% endblock %}
+{% block page_title %}Tambah Pengguna Baru{% endblock %}
+{% block page_subtitle %}Buat akun petugas atau admin SPKRT 2027{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-xl">
+    <div class="mb-4">
+        <a href="{{ url_for('tilik.admin_users_index') }}" class="tilik-btn-secondary text-xs">&larr; Kembali ke Daftar Pengguna</a>
+    </div>
+
+    <div class="tilik-card p-6">
+        <form method="post" action="{{ url_for('tilik.admin_users_create') }}" class="space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div>
+                <label for="u-name" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Nama Lengkap</label>
+                <input id="u-name" name="name" type="text" required value="{{ old('name', '') }}" class="tilik-input w-full text-xs">
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="u-username" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Username (Opsional)</label>
+                    <input id="u-username" name="username" type="text" maxlength="50" value="{{ old('username', '') }}" class="tilik-input w-full text-xs">
+                </div>
+                <div>
+                    <label for="u-kode" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Kode Petugas (Opsional)</label>
+                    <input id="u-kode" name="kode_petugas" type="text" maxlength="40" value="{{ old('kode_petugas', '') }}" placeholder="Contoh: PML-01" class="tilik-input w-full text-xs">
+                </div>
+            </div>
+
+            <div>
+                <label for="u-email" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Email</label>
+                <input id="u-email" name="email" type="email" required value="{{ old('email', '') }}" class="tilik-input w-full text-xs">
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="u-role" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Role</label>
+                    {% set cur_role = old('role', 'operator') %}
+                    <select id="u-role" name="role" required class="tilik-input w-full text-xs">
+                        {% for rk, rl in roles.items() %}
+                        <option value="{{ rk }}" {{ 'selected' if cur_role == rk else '' }}>{{ rl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="u-pass" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Kata Sandi (min 6 karakter)</label>
+                    <input id="u-pass" name="password" type="password" required minlength="6" class="tilik-input w-full text-xs">
+                </div>
+            </div>
+
+            <div class="space-y-2 pt-1">
+                <label for="u-pml-op" class="flex cursor-pointer items-center gap-2 text-xs text-[#E7E5E4]">
+                    <input id="u-pml-op" name="is_pml_operator" type="checkbox" value="1" {{ 'checked' if old('is_pml_operator') else '' }} class="h-4 w-4 rounded border-[#756752] bg-[#0D0C0B] text-[#EA580C]">
+                    <span>PML merangkap tugas Operator Pengolahan</span>
+                </label>
+                <label for="u-active" class="flex cursor-pointer items-center gap-2 text-xs text-[#E7E5E4]">
+                    <input id="u-active" name="is_active" type="checkbox" value="1" checked class="h-4 w-4 rounded border-[#756752] bg-[#0D0C0B] text-[#EA580C]">
+                    <span>Akun Aktif (dapat masuk ke sistem)</span>
+                </label>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <a href="{{ url_for('tilik.admin_users_index') }}" class="tilik-btn-secondary text-xs">Batal</a>
+                <button type="submit" class="tilik-btn-primary text-xs">Simpan Pengguna</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,213 @@
+{% extends "tilik/layouts/app.html" %}
+{% from "tilik/components/macros.html" import badge %}
+
+{% block title %}Sampel #{{ sampel.no_urut_sampel }} ({{ sampel.bulan }}){% endblock %}
+{% block page_title %}Detail Sampel #{{ sampel.no_urut_sampel }}{% endblock %}
+{% block page_subtitle %}NKS {{ sampel.nks.kode_nks if sampel.nks else sampel.nks_id }} - {{ sampel.bulan }}{% endblock %}
+
+{% block content %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <a href="{{ url_for('tilik.sampel_index') }}" class="tilik-btn-secondary text-xs">
+        &larr; Kembali ke Daftar Sampel
+    </a>
+    <div class="flex flex-wrap gap-2">
+        {% if can_update_sampel(tilik_user, sampel) %}
+        <a href="{{ url_for('tilik.sampel_edit', sampel_id=sampel.id) }}" class="tilik-btn-secondary text-xs">
+            Ubah Info Sampel
+        </a>
+        {% endif %}
+        {% if can_report_position(tilik_user, sampel) and sampel.is_active %}
+        <a href="{{ url_for('tilik.laporan_posisi', nks_id=sampel.nks_id, bulan=sampel.bulan, no_urut_sampel=sampel.no_urut_sampel) }}"
+           class="tilik-btn-primary text-xs">
+            Laporkan Pergerakan Posisi
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+{% if not sampel.is_active %}
+<div class="mb-4 rounded-xl border border-[#B45309]/80 bg-[#2A2112] px-4 py-3 text-xs text-[#FDE68A]">
+    <strong>Sampel Nonaktif (FPPS):</strong>
+    {% if sampel.replaced_by %}
+        Digantikan oleh sampel
+        <a href="{{ url_for('tilik.sampel_show', sampel_id=sampel.replaced_by.id) }}" class="font-bold text-[#FBBF24] underline">
+            #{{ sampel.replaced_by.no_urut_sampel }} ({{ sampel.replaced_by.bulan }})
+        </a>.
+    {% endif %}
+    {% if sampel.fpps_reason %}Alasan: {{ sampel.fpps_reason }}.{% endif %}
+</div>
+{% endif %}
+
+<div class="grid gap-4 lg:grid-cols-12">
+    <div class="tilik-card p-5 lg:col-span-7">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <p class="text-xs font-semibold text-[#B8B0A4]">Identitas Dokumen</p>
+                <h2 class="mt-0.5 text-lg font-extrabold text-[#FBBF24]">
+                    NKS {{ sampel.nks.kode_nks if sampel.nks else sampel.nks_id }} - No. Urut {{ sampel.no_urut_sampel }}
+                </h2>
+                <p class="text-xs text-[#D6D3D1]">Kecamatan {{ sampel.nks.kecamatan if sampel.nks else '-' }} | Bulan {{ sampel.bulan }}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                {{ badge('navy' if sampel.jenis == 'utama' else 'warning', sampel.jenis_label()) }}
+                {{ badge('success' if sampel.is_active else 'neutral', 'Aktif' if sampel.is_active else 'Nonaktif') }}
+            </div>
+        </div>
+
+        <div class="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {% for step_key, step_label in Sampel.POSISI_LIST.items() %}
+            {% set is_cur = sampel.posisi == step_key %}
+            <div class="rounded-xl border px-3 py-2.5 text-center {{ 'border-[#F59E0B] bg-[#C2410C] text-white shadow-sm' if is_cur else 'border-[#3B3228] bg-[#12100E] text-[#B8B0A4]' }}">
+                <p class="text-[11px] font-bold uppercase tracking-wide {{ 'text-[#FEF3C7]' if is_cur else 'text-[#FBBF24]' }}">
+                    {{ 'Posisi Saat Ini' if is_cur else 'Tahap' }}
+                </p>
+                <p class="mt-1 text-xs font-bold">{{ step_label }}</p>
+            </div>
+            {% endfor %}
+        </div>
+
+        <dl class="mt-5 grid gap-4 border-t border-[#2E271F] pt-4 text-xs sm:grid-cols-3">
+            <div>
+                <dt class="font-semibold text-[#B8B0A4]">Pemegang Saat Ini</dt>
+                <dd class="mt-1 font-bold text-[#F5F5F4]">{{ sampel.holder_display() }}</dd>
+            </div>
+            <div>
+                <dt class="font-semibold text-[#B8B0A4]">Sejak Tanggal</dt>
+                <dd class="mt-1 font-semibold text-[#E7E5E4]">{{ sampel.last_position_at | id_dt('full') }}</dd>
+            </div>
+            <div>
+                <dt class="font-semibold text-[#B8B0A4]">Lama di Posisi</dt>
+                <dd class="mt-1">
+                    {% if sampel.is_stalled() %}
+                    {{ badge('danger', sampel.days_at_current_position() ~ ' hari (Tertahan > 3 hari)') }}
+                    {% else %}
+                    {{ badge('success', sampel.days_at_current_position() ~ ' hari (Normal)') }}
+                    {% endif %}
+                </dd>
+            </div>
+        </dl>
+
+        {% if sampel.nks %}
+        {% set entri_assign = sampel.nks.entry_assignment() %}
+        {% set pml_assign = sampel.nks.supervising_pml_assignment() %}
+        <div class="mt-4 grid gap-3 rounded-xl border border-[#2E271F] bg-[#12100E] p-3 text-xs sm:grid-cols-2">
+            <div>
+                <span class="block text-[11px] text-[#B8B0A4]">Penanggung Jawab Entri NKS (Cleaning):</span>
+                <strong class="text-[#FBBF24]">{{ entri_assign.user.name if entri_assign and entri_assign.user else 'Belum ditetapkan' }}</strong>
+                {% if entri_assign and entri_assign.user and entri_assign.user.kode_petugas %}
+                <span class="text-[#D6D3D1]">({{ entri_assign.user.kode_petugas }})</span>
+                {% endif %}
+            </div>
+            <div>
+                <span class="block text-[11px] text-[#B8B0A4]">PML Pengawas Wilayah NKS:</span>
+                <strong class="text-[#F5F5F4]">{{ pml_assign.user.name if pml_assign and pml_assign.user else 'Belum ditetapkan' }}</strong>
+                {% if pml_assign and pml_assign.user and pml_assign.user.kode_petugas %}
+                <span class="text-[#D6D3D1]">({{ pml_assign.user.kode_petugas }})</span>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="tilik-card p-5 lg:col-span-5">
+        <h3 class="text-sm font-bold text-[#FBBF24]">Status Pengolahan Webentry</h3>
+        <dl class="mt-3 space-y-3 text-xs">
+            <div class="flex items-center justify-between border-b border-[#2E271F] pb-2.5">
+                <dt class="text-[#B8B0A4]">Status Webentry</dt>
+                <dd class="font-bold">
+                    {% if sampel.webentry_status == 'clean' %}
+                    {{ badge('success', 'Clean') }}
+                    {% elif sampel.webentry_status == 'error' %}
+                    {{ badge('danger', 'Error') }}
+                    {% elif sampel.webentry_status == 'warning' %}
+                    {{ badge('warning', 'Warning') }}
+                    {% else %}
+                    {{ badge('neutral', 'Belum Sinkron') }}
+                    {% endif %}
+                </dd>
+            </div>
+            <div class="flex items-center justify-between border-b border-[#2E271F] pb-2.5">
+                <dt class="text-[#B8B0A4]">Jumlah Warning</dt>
+                <dd class="font-bold text-[#F5F5F4]">{{ sampel.warning_count or 0 }}</dd>
+            </div>
+            <div class="flex items-center justify-between border-b border-[#2E271F] pb-2.5">
+                <dt class="text-[#B8B0A4]">Error Sejak</dt>
+                <dd class="text-[#E7E5E4]">{{ sampel.webentry_error_since | id_dt('short_date') if sampel.webentry_error_since else '-' }}</dd>
+            </div>
+            <div class="flex items-center justify-between border-b border-[#2E271F] pb-2.5">
+                <dt class="text-[#B8B0A4]">Terakhir Sinkron</dt>
+                <dd class="text-[#E7E5E4]">{{ sampel.webentry_synced_at | id_dt('short') if sampel.webentry_synced_at else '-' }}</dd>
+            </div>
+            <div>
+                <dt class="text-[#B8B0A4]">Konfirmasi Warning</dt>
+                <dd class="mt-1 text-[#E7E5E4]">
+                    {% if sampel.warning_confirmed_at %}
+                    {{ badge('success', 'Terkonfirmasi') }}
+                    <span class="mt-1 block text-[11px] text-[#B8B0A4]">
+                        Oleh {{ sampel.warning_confirmer.name if sampel.warning_confirmer else '-' }}
+                        pada {{ sampel.warning_confirmed_at | id_dt('short') }}
+                    </span>
+                    {% if sampel.warning_note %}
+                    <p class="mt-1 rounded border border-[#2E271F] bg-[#12100E] p-2 text-[11px] text-[#E7E5E4]">{{ sampel.warning_note }}</p>
+                    {% endif %}
+                    {% else %}
+                    <span class="text-[#B8B0A4]">Belum dikonfirmasi</span>
+                    {% endif %}
+                </dd>
+            </div>
+        </dl>
+    </div>
+</div>
+
+<div class="mt-4 grid gap-4 lg:grid-cols-2">
+    <div class="tilik-card overflow-hidden">
+        <div class="border-b border-[#2E271F] bg-[#12100E] px-4 py-3">
+            <h3 class="text-sm font-bold text-[#FBBF24]">Riwayat Pergerakan Posisi</h3>
+        </div>
+        <div class="divide-y divide-[#2E271F] bg-[#181614]">
+            {% if sampel.log_statuses %}
+                {% for log in sampel.log_statuses %}
+                <div class="px-4 py-3 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-[#FBBF24]">
+                            {{ log.posisi_lama_label() }} &rarr; {{ log.posisi_baru_label() }}
+                        </span>
+                        <span class="text-[11px] text-[#B8B0A4]">{{ log.changed_at | id_dt('short') }}</span>
+                    </div>
+                    <p class="mt-1 text-[#D6D3D1]">Dilaporkan oleh: <strong class="text-[#F5F5F4]">{{ log.dilaporkan_oleh }}</strong></p>
+                    {% if log.keterangan %}
+                    <p class="mt-1 rounded border border-[#2E271F] bg-[#12100E] px-2.5 py-1.5 text-[11px] text-[#E7E5E4]">{{ log.keterangan }}</p>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="px-4 py-6 text-center text-xs text-[#B8B0A4]">Belum ada riwayat pergerakan tercatat.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="tilik-card overflow-hidden">
+        <div class="border-b border-[#2E271F] bg-[#12100E] px-4 py-3">
+            <h3 class="text-sm font-bold text-[#FBBF24]">Resume Masalah Terkait</h3>
+        </div>
+        <div class="divide-y divide-[#2E271F] bg-[#181614]">
+            {% if sampel.problem_resumes %}
+                {% for res in sampel.problem_resumes %}
+                <div class="px-4 py-3 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-[#F5F5F4]">{{ res.kategori_label() }}</span>
+                        {{ badge('success' if res.status == 'selesai' else ('warning' if res.status == 'dikonfirmasi_pml' else 'danger'), res.status_label()) }}
+                    </div>
+                    <p class="mt-1 text-[#E7E5E4]">{{ res.deskripsi_masalah or res.uraian_masalah }}</p>
+                    <p class="mt-1 text-[11px] text-[#B8B0A4]">
+                        Pelapor: {{ res.reporter.name if res.reporter else '-' }} | {{ res.created_at | id_dt('short') }}
+                    </p>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="px-4 py-6 text-center text-xs text-[#B8B0A4]">Tidak ada catatan masalah pada sampel ini.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

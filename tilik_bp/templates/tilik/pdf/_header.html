@@ -1,0 +1,127 @@
+{% macro pdf_base_styles(orientation='portrait') -%}
+@page {
+    size: A4 {{ orientation }};
+    margin: 14mm 12mm 16mm 12mm;
+    @bottom-left {
+        content: "TILIK-SPKRT 2027 - BPS Kabupaten Karanganyar";
+        font-family: Helvetica, Arial, sans-serif;
+        font-size: 7.5pt;
+        color: #57534E;
+    }
+    @bottom-right {
+        content: "Halaman " counter(page) " dari " counter(pages);
+        font-family: Helvetica, Arial, sans-serif;
+        font-size: 7.5pt;
+        color: #57534E;
+    }
+}
+body {
+    font-family: Helvetica, Arial, sans-serif;
+    font-size: 9pt;
+    color: #181614;
+    line-height: 1.4;
+}
+table {
+    width: 100%;
+}
+.hdr-wrap {
+    width: 100%;
+    border-bottom: 2px solid #C2410C;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+}
+.hdr-title {
+    font-size: 13pt;
+    font-weight: bold;
+    color: #181614;
+    margin: 0;
+}
+.hdr-sub {
+    font-size: 8.5pt;
+    color: #57534E;
+    margin: 2px 0 0 0;
+}
+.hdr-meta {
+    text-align: right;
+    font-size: 8pt;
+    color: #57534E;
+}
+.section-title {
+    font-size: 9.5pt;
+    font-weight: bold;
+    color: #9A3412;
+    background-color: #FEF3C7;
+    padding: 5px 8px;
+    border-left: 3px solid #C2410C;
+    margin: 12px 0 6px 0;
+}
+.data-table th {
+    background-color: #FAF5EB;
+    color: #9A3412;
+    font-size: 8pt;
+    font-weight: bold;
+    text-align: left;
+    padding: 5px 6px;
+    border: 1px solid #443C32;
+}
+.data-table td {
+    font-size: 8pt;
+    padding: 4px 6px;
+    border: 1px solid #D6D3D1;
+    vertical-align: top;
+    color: #181614;
+}
+.data-table tr:nth-child(even) td {
+    background-color: #FAF8F4;
+}
+.kv-table td {
+    padding: 4px 6px;
+    border: 1px solid #D6D3D1;
+    font-size: 8.5pt;
+    vertical-align: top;
+    color: #181614;
+}
+.kv-label {
+    width: 28%;
+    font-weight: bold;
+    background-color: #FAF5EB;
+    color: #181614;
+}
+.kpi-table td {
+    border: 1px solid #D6D3D1;
+    background-color: #FAF5EB;
+    padding: 6px 8px;
+    text-align: center;
+}
+.kpi-val {
+    font-size: 13pt;
+    font-weight: bold;
+    color: #9A3412;
+}
+.kpi-lbl {
+    font-size: 7.5pt;
+    color: #57534E;
+}
+{%- endmacro %}
+
+{% macro pdf_header(title, subtitle, logo_data_uri, generated_at, viewer=None) -%}
+<table class="hdr-wrap">
+    <tr>
+        <td style="width: 44px; vertical-align: middle;">
+            {% if logo_data_uri %}
+            <img src="{{ logo_data_uri }}" style="width: 36px; height: 36px;">
+            {% endif %}
+        </td>
+        <td style="vertical-align: middle;">
+            <p class="hdr-title">{{ title }}</p>
+            <p class="hdr-sub">{{ subtitle }}</p>
+        </td>
+        <td class="hdr-meta" style="width: 210px; vertical-align: middle;">
+            <div>Dicetak: {{ generated_at | id_dt('full') }}</div>
+            {% if viewer %}
+            <div>Oleh: {{ viewer.name }} ({{ viewer.role_label() }})</div>
+            {% endif %}
+        </td>
+    </tr>
+</table>
+{%- endmacro %}

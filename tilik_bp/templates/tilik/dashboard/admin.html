@@ -1,0 +1,27 @@
+{% extends "tilik/layouts/app.html" %}
+{% from "tilik/components/macros.html" import stat_card %}
+
+{% block title %}Dashboard Admin{% endblock %}
+{% block page_title %}Dashboard Admin{% endblock %}
+{% block page_subtitle %}Ringkasan menyeluruh pengguna, wilayah NKS, forum, dan posisi dokumen SPKRT 2027{% endblock %}
+
+{% block content %}
+<div class="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    {{ stat_card('Total Sampel Aktif', summary.total, 'Dokumen terdaftar aktif', 'primary', 'layers') }}
+    {{ stat_card('Pengguna Aktif', total_users, 'Petugas & pengelola sistem', 'navy', 'users') }}
+    {{ stat_card('NKS Aktif', total_nks, 'Wilayah pendataan SPKRT', 'success', 'map-pin') }}
+    {{ stat_card('Antrean Forum', pending_forum_count, 'Menunggu jawaban / validasi', 'warning', 'message-square-text') }}
+</div>
+
+<div class="tilik-card mb-5 flex flex-wrap items-center justify-between gap-2 p-4">
+    <p class="text-xs font-semibold text-[#D6D3D1]">Pintasan Administrasi:</p>
+    <div class="flex flex-wrap gap-2">
+        <a href="{{ url_for('tilik.admin_users_index') }}" class="tilik-btn-secondary text-xs">Kelola Pengguna</a>
+        <a href="{{ url_for('tilik.admin_assignments_index') }}" class="tilik-btn-secondary text-xs">Penugasan NKS</a>
+        <a href="{{ url_for('tilik.admin_webentry_index') }}" class="tilik-btn-gold text-xs">Impor Webentry</a>
+        <a href="{{ url_for('tilik.monitoring_index') }}" class="tilik-btn-primary text-xs">Monitoring Lengkap</a>
+    </div>
+</div>
+
+{% include "tilik/dashboard/_shared.html" %}
+{% endblock %}

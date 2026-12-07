@@ -1,0 +1,74 @@
+{% extends "tilik/layouts/app.html" %}
+
+{% block title %}Edit Pengguna {{ user.name }} | Admin{% endblock %}
+{% block page_title %}Edit Pengguna{% endblock %}
+{% block page_subtitle %}Perbarui data akun {{ user.name }} ({{ user.email }}){% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-xl">
+    <div class="mb-4">
+        <a href="{{ url_for('tilik.admin_users_index') }}" class="tilik-btn-secondary text-xs">&larr; Kembali ke Daftar Pengguna</a>
+    </div>
+
+    <div class="tilik-card p-6">
+        <form method="post" action="{{ url_for('tilik.admin_users_edit', user_id=user.id) }}" class="space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div>
+                <label for="ue-name" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Nama Lengkap</label>
+                <input id="ue-name" name="name" type="text" required value="{{ old('name', user.name) }}" class="tilik-input w-full text-xs">
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="ue-username" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Username (Opsional)</label>
+                    <input id="ue-username" name="username" type="text" maxlength="50" value="{{ old('username', user.username or '') }}" class="tilik-input w-full text-xs">
+                </div>
+                <div>
+                    <label for="ue-kode" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Kode Petugas (Opsional)</label>
+                    <input id="ue-kode" name="kode_petugas" type="text" maxlength="40" value="{{ old('kode_petugas', user.kode_petugas or '') }}" class="tilik-input w-full text-xs">
+                </div>
+            </div>
+
+            <div>
+                <label for="ue-email" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Email</label>
+                <input id="ue-email" name="email" type="email" required value="{{ old('email', user.email) }}" class="tilik-input w-full text-xs">
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="ue-role" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Role</label>
+                    {% set cur_role = old('role', user.role) %}
+                    <select id="ue-role" name="role" required class="tilik-input w-full text-xs">
+                        {% for rk, rl in roles.items() %}
+                        <option value="{{ rk }}" {{ 'selected' if cur_role == rk else '' }}>{{ rl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="ue-pass" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Kata Sandi Baru (Opsional)</label>
+                    <input id="ue-pass" name="password" type="password" minlength="6" placeholder="Kosongkan jika tetap" class="tilik-input w-full text-xs">
+                </div>
+            </div>
+
+            <div class="space-y-2 pt-1">
+                {% set cur_pml_op = old('is_pml_operator', '1' if user.is_pml_operator else '') %}
+                {% set cur_active = old('is_active', '1' if user.is_active else '') %}
+                <label for="ue-pml-op" class="flex cursor-pointer items-center gap-2 text-xs text-[#E7E5E4]">
+                    <input id="ue-pml-op" name="is_pml_operator" type="checkbox" value="1" {{ 'checked' if cur_pml_op else '' }} class="h-4 w-4 rounded border-[#756752] bg-[#0D0C0B] text-[#EA580C]">
+                    <span>PML merangkap tugas Operator Pengolahan</span>
+                </label>
+                <label for="ue-active" class="flex cursor-pointer items-center gap-2 text-xs text-[#E7E5E4]">
+                    <input id="ue-active" name="is_active" type="checkbox" value="1" {{ 'checked' if cur_active else '' }} class="h-4 w-4 rounded border-[#756752] bg-[#0D0C0B] text-[#EA580C]">
+                    <span>Akun Aktif</span>
+                </label>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <a href="{{ url_for('tilik.admin_users_index') }}" class="tilik-btn-secondary text-xs">Batal</a>
+                <button type="submit" class="tilik-btn-primary text-xs">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

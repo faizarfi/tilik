@@ -1,0 +1,153 @@
+{% extends "tilik/layouts/app.html" %}
+{% from "tilik/components/macros.html" import badge, pagination %}
+
+{% block title %}Kelola Sampel & FPPS | Admin{% endblock %}
+{% block page_title %}Manajemen Sampel &amp; Penggantian FPPS{% endblock %}
+{% block page_subtitle %}Kelola daftar ruta sampel per NKS/bulan serta proses penggantian sampel nonaktif (FPPS){% endblock %}
+
+{% block content %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <p class="text-xs text-[#B8B0A4]">Menampilkan {{ sampels.total }} sampel ({{ 'termasuk nonaktif' if filters.show_replaced else 'hanya aktif' }}).</p>
+    <a href="{{ url_for('tilik.admin_sampel_create') }}" class="tilik-btn-primary min-h-[44px] text-xs">
+        <i data-lucide="plus" class="h-4 w-4" aria-hidden="true"></i>
+        <span>Tambah Sampel</span>
+    </a>
+</div>
+
+<div class="tilik-card overflow-hidden">
+    <div class="border-b border-[#2E271F] bg-[#12100E] p-4">
+        <search>
+            <form method="get" action="{{ url_for('tilik.admin_sampel_index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
+                <div>
+                    <label for="as-search" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Cari No. Urut / NKS</label>
+                    <input id="as-search" name="search" type="text" value="{{ filters.get('search', '') }}" placeholder="001 atau 10001..." class="tilik-input w-full text-base sm:text-sm">
+                </div>
+                <div>
+                    <label for="as-nks" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">NKS</label>
+                    <select id="as-nks" name="nks_id" class="tilik-input w-full text-base sm:text-sm">
+                        <option value="">Semua NKS</option>
+                        {% for n in nks_list %}
+                        <option value="{{ n.id }}" {{ 'selected' if filters.get('nks_id')|string == n.id|string else '' }}>{{ n.kode_nks }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="as-bulan" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Bulan</label>
+                    <select id="as-bulan" name="bulan" class="tilik-input w-full text-base sm:text-sm">
+                        <option value="">Semua Bulan</option>
+                        {% for bln in bulans %}
+                        <option value="{{ bln }}" {{ 'selected' if filters.get('bulan') == bln else '' }}>{{ bln }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="flex min-h-[44px] items-center">
+                    <label for="as-replaced" class="flex cursor-pointer items-center gap-2 text-xs text-[#E7E5E4]">
+                        <input id="as-replaced" name="show_replaced" type="checkbox" value="1" {{ 'checked' if filters.show_replaced else '' }} class="h-5 w-5 rounded border-[#756752] bg-[#0D0C0B] text-[#EA580C]">
+                        <span>Tampilkan Sampel Nonaktif / FPPS</span>
+                    </label>
+                </div>
+                <div class="flex items-end gap-2">
+                    <button type="submit" class="tilik-btn-gold flex-1 min-h-[44px] text-xs">Saring</button>
+                    <a href="{{ url_for('tilik.admin_sampel_index') }}" class="tilik-btn-secondary min-h-[44px] text-xs">Reset</a>
+                </div>
+            </form>
+        </search>
+    </div>
+
+    <div class="md:hidden space-y-3 p-4">
+        {% if sampels.items %}
+            {% for s in sampels.items %}
+            <div class="rounded-xl border border-[#2E271F] bg-[#141210] p-4 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <p class="text-base font-bold text-[#FBBF24]">NKS {{ s.nks.kode_nks if s.nks else s.nks_id }} | {{ s.bulan }} #{{ s.no_urut_sampel }}</p>
+                        <div class="mt-1 flex flex-wrap gap-1.5">
+                            {{ badge('navy' if s.jenis == 'utama' else 'warning', s.jenis_label()) }}
+                            {{ badge(s.posisi, s.posisi_label()) }}
+                        </div>
+                    </div>
+                    {% if s.is_active %}
+                    {{ badge('success', 'Aktif') }}
+                    {% else %}
+                    {{ badge('warning', 'Diganti FPPS') }}
+                    {% endif %}
+                </div>
+                {% if not s.is_active and s.replaced_by %}
+                <p class="text-xs text-[#B8B0A4]">Diganti ke sampel #{{ s.replaced_by.no_urut_sampel }}</p>
+                {% endif %}
+                <div class="flex flex-wrap gap-2 pt-1">
+                    <a href="{{ url_for('tilik.sampel_show', sampel_id=s.id) }}" class="tilik-btn-secondary min-h-[44px] text-xs">Detail</a>
+                    {% if s.is_active %}
+                    <a href="{{ url_for('tilik.admin_sampel_fpps', sampel_id=s.id) }}" class="tilik-btn-gold min-h-[44px] text-xs">Ganti FPPS</a>
+                    {% endif %}
+                    <form method="post" action="{{ url_for('tilik.admin_sampel_destroy', sampel_id=s.id) }}"
+                          data-confirm="Hapus permanen sampel #{{ s.no_urut_sampel }} ({{ s.bulan }})?">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="min-h-[44px] rounded-xl border border-red-700/80 bg-[#2C1111] px-3 py-1.5 text-xs font-semibold text-[#FCA5A5] hover:bg-[#211E1A]">
+                            Hapus
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p class="py-6 text-center text-xs text-[#B8B0A4]">Tidak ada data sampel ditemukan.</p>
+        {% endif %}
+    </div>
+
+    <div class="hidden md:block overflow-x-auto">
+        <table class="min-w-full divide-y divide-[#2E271F] text-left text-xs text-[#F5F5F4]">
+            <thead class="bg-[#12100E] text-[11px] font-bold uppercase text-[#FBBF24]">
+                <tr>
+                    <th class="px-4 py-3">NKS</th>
+                    <th class="px-4 py-3">Bulan / No. Urut</th>
+                    <th class="px-4 py-3">Jenis</th>
+                    <th class="px-4 py-3">Posisi</th>
+                    <th class="px-4 py-3">Status</th>
+                    <th class="px-4 py-3 text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[#2E271F] bg-[#181614]">
+                {% if sampels.items %}
+                    {% for s in sampels.items %}
+                    <tr class="hover:bg-[#211E1A]">
+                        <td class="px-4 py-3 font-bold text-[#FBBF24]">{{ s.nks.kode_nks if s.nks else s.nks_id }}</td>
+                        <td class="px-4 py-3 font-semibold text-[#F5F5F4]">{{ s.bulan }} - #{{ s.no_urut_sampel }}</td>
+                        <td class="px-4 py-3">{{ badge('navy' if s.jenis == 'utama' else 'warning', s.jenis_label()) }}</td>
+                        <td class="px-4 py-3">{{ badge(s.posisi, s.posisi_label()) }}</td>
+                        <td class="px-4 py-3">
+                            {% if s.is_active %}
+                            {{ badge('success', 'Aktif') }}
+                            {% else %}
+                            {{ badge('warning', 'Diganti FPPS') }}
+                            {% if s.replaced_by %}
+                            <span class="block text-[11px] text-[#B8B0A4]">Ke #{{ s.replaced_by.no_urut_sampel }}</span>
+                            {% endif %}
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                            <div class="inline-flex items-center gap-2">
+                                <a href="{{ url_for('tilik.sampel_show', sampel_id=s.id) }}" class="tilik-btn-secondary px-2.5 py-1 text-xs">Detail</a>
+                                {% if s.is_active %}
+                                <a href="{{ url_for('tilik.admin_sampel_fpps', sampel_id=s.id) }}" class="tilik-btn-gold px-2.5 py-1 text-xs">Ganti FPPS</a>
+                                {% endif %}
+                                <form method="post" action="{{ url_for('tilik.admin_sampel_destroy', sampel_id=s.id) }}"
+                                      data-confirm="Hapus permanen sampel #{{ s.no_urut_sampel }} ({{ s.bulan }})?">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="rounded-xl border border-red-700/80 bg-[#2C1111] px-2.5 py-1 text-xs font-semibold text-[#FCA5A5] hover:bg-[#211E1A]">
+                                        Hapus
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr><td colspan="6" class="px-4 py-6 text-center text-xs text-[#B8B0A4]">Tidak ada data sampel ditemukan.</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+    <div class="px-4 pb-3">{{ pagination(sampels) }}</div>
+</div>
+{% endblock %}

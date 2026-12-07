@@ -1,0 +1,119 @@
+{% macro nav_link(endpoint, label, icon, active=false, badge_count=0, large=false) -%}
+<a href="{{ url_for(endpoint) }}"
+   class="{{ 'flex ' ~ ('min-h-[52px] text-[15px]' if large else 'min-h-[44px] text-sm') ~ ' items-center justify-between gap-2.5 rounded-xl bg-[#C2410C] px-3.5 py-2 font-bold text-white shadow-sm transition' if active else 'flex ' ~ ('min-h-[52px] text-[15px]' if large else 'min-h-[44px] text-sm') ~ ' items-center justify-between gap-2.5 rounded-xl px-3.5 py-2 font-medium text-[#E7E5E4] transition hover:bg-[#26201A] hover:text-[#FBBF24]' }}">
+    <span class="flex min-w-0 items-center gap-2.5">
+        <i data-lucide="{{ icon }}" class="{{ 'h-5 w-5' if large else 'h-4 w-4' }} shrink-0" aria-hidden="true"></i>
+        <span class="truncate">{{ label }}</span>
+    </span>
+    {% if badge_count > 0 %}
+    <span class="rounded-full bg-[#CA8A04] px-2 py-0.5 text-xs font-bold text-[#11100E]">
+        {{ badge_count }}
+    </span>
+    {% endif %}
+</a>
+{%- endmacro %}
+
+<div x-show="sidebarOpen"
+     x-cloak
+     x-transition.opacity.duration.150ms
+     @click="sidebarOpen = false"
+     class="fixed inset-0 z-40 bg-black/75 backdrop-blur-[2px] lg:hidden"
+     aria-hidden="true"></div>
+
+<aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+       class="fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[#2E271F] bg-gradient-to-b from-[#0A0908] via-[#12100E] to-[#17130F] text-[#F5F5F4] shadow-2xl transition-transform duration-200 ease-out lg:translate-x-0"
+       aria-label="Navigasi utama">
+    <div class="flex h-16 items-center justify-between border-b border-[#2E271F] px-4">
+        <a href="{{ url_for(tilik_user.dashboard_endpoint() if tilik_user else 'tilik.index') }}" class="flex items-center gap-2.5">
+            <img src="{{ url_for('tilik.static', filename='images/tilik-logo-mark.png') }}"
+                 alt="Logo TILIK-SPKRT 2027"
+                 width="40"
+                 height="40"
+                 class="h-10 w-10 shrink-0 rounded-xl border border-[#CA8A04]/70 bg-[#1B1712] p-1 object-contain">
+            <div>
+                <span class="block text-sm font-bold tracking-tight text-[#F5F5F4]">TILIK-SPKRT</span>
+                <span class="block text-[11px] font-semibold text-[#F59E0B]">SPKRT · 2027</span>
+            </div>
+        </a>
+
+        <button type="button"
+                @click="sidebarOpen = false"
+                class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[#D6D3D1] transition hover:bg-[#26201A] lg:hidden"
+                aria-label="Tutup menu navigasi">
+            <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
+        </button>
+    </div>
+
+    {% if tilik_user %}
+    {% set is_ppl = (tilik_user.role == 'ppl') %}
+    <nav class="flex-1 space-y-2 overflow-y-auto px-3 py-4">
+        {% if is_ppl %}
+            {{ nav_link('tilik.laporan_posisi', 'Kirim Dokumen ke PML', 'arrow-left-right', is_route('tilik.laporan_posisi', 'tilik.laporan_advance'), 0, true) }}
+            {{ nav_link('tilik.kegiatan_index', 'Laporan Pendataan (PDF)', 'clipboard-check', is_route('tilik.kegiatan_*'), 0, true) }}
+            {{ nav_link('tilik.sampel_index', 'Daftar Sampel Saya', 'file-spreadsheet', is_route('tilik.sampel_*'), 0, true) }}
+            {{ nav_link('tilik.nks_index', 'Wilayah NKS Saya', 'map-pin', is_route('tilik.nks_*'), 0, true) }}
+
+            <div class="my-2.5 border-t border-[#2E271F] pt-2.5 space-y-2">
+                {{ nav_link('tilik.forum_index', 'Tanya Jawab Lapangan', 'message-square-text', is_route('tilik.forum_*'), 0, true) }}
+                {{ nav_link('tilik.insiden_index', 'Laporkan Kendala', 'shield-alert', is_route('tilik.insiden_*'), 0, true) }}
+            </div>
+        {% else %}
+            {{ nav_link(
+                tilik_user.dashboard_endpoint(),
+                'Dashboard',
+                'layout-dashboard',
+                is_route('tilik.dashboard', 'tilik.admin_dashboard', 'tilik.supervisor_dashboard', 'tilik.pj_dashboard', 'tilik.pml_dashboard', 'tilik.operator_dashboard')
+            ) }}
+
+            {{ nav_link('tilik.nks_index', 'Daftar NKS', 'map-pin', is_route('tilik.nks_*')) }}
+            {{ nav_link('tilik.sampel_index', 'Daftar Sampel', 'file-spreadsheet', is_route('tilik.sampel_*')) }}
+            {% if tilik_user.has_role(['admin', 'pml', 'operator']) %}
+            {{ nav_link('tilik.laporan_posisi', 'Laporan Posisi', 'arrow-left-right', is_route('tilik.laporan_posisi', 'tilik.laporan_advance')) }}
+            {% endif %}
+            {{ nav_link('tilik.laporan_history', 'Riwayat Posisi', 'history', is_route('tilik.laporan_history')) }}
+
+            {% if tilik_user.has_role(['admin', 'supervisor', 'pj_spkrt']) %}
+            {{ nav_link('tilik.monitoring_index', 'Monitoring', 'clock', is_route('tilik.monitoring_index')) }}
+            {% endif %}
+
+            {% if tilik_user.has_role(['admin', 'supervisor', 'pj_spkrt', 'operator']) or (tilik_user.role == 'pml' and tilik_user.is_pml_operator) %}
+            {{ nav_link('tilik.monitoring_pengolahan', 'Monitoring Pengolahan', 'sliders-horizontal', is_route('tilik.monitoring_pengolahan')) }}
+            {% endif %}
+
+            {% if tilik_user.has_role(['admin', 'supervisor', 'pj_spkrt', 'pml', 'operator']) %}
+            {{ nav_link('tilik.batch_index', 'Kelengkapan Batch', 'layers', is_route('tilik.batch_*')) }}
+            {{ nav_link('tilik.resume_index', 'Resume Masalah', 'file-warning', is_route('tilik.resume_*')) }}
+            {% endif %}
+
+            {% if tilik_user.has_role(['admin', 'supervisor', 'pj_spkrt', 'pml']) %}
+            {{ nav_link('tilik.kegiatan_index', 'Laporan Pendataan (PDF)', 'clipboard-check', is_route('tilik.kegiatan_*')) }}
+            {% endif %}
+
+            {% if tilik_user.role == 'admin' %}
+            <div class="my-2.5 border-t border-[#2E271F] pt-2.5 space-y-1">
+                {{ nav_link('tilik.admin_users_index', 'Kelola User', 'users', is_route('tilik.admin_users_*')) }}
+                {{ nav_link('tilik.admin_nks_index', 'Kelola NKS', 'map-pin', is_route('tilik.admin_nks_*')) }}
+                {{ nav_link('tilik.admin_sampel_index', 'Kelola Sampel & FPPS', 'file-spreadsheet', is_route('tilik.admin_sampel_*')) }}
+                {{ nav_link('tilik.admin_assignments_index', 'Penugasan NKS', 'folder-kanban', is_route('tilik.admin_assignments_*')) }}
+                {{ nav_link('tilik.admin_webentry_index', 'Impor Webentry', 'upload', is_route('tilik.admin_webentry_*')) }}
+                {{ nav_link('tilik.admin_audit_index', 'Log Aktivitas', 'activity', is_route('tilik.admin_audit_*')) }}
+            </div>
+            {% endif %}
+
+            <div class="my-2.5 border-t border-[#2E271F] pt-2.5 space-y-1">
+                {{ nav_link('tilik.forum_index', 'Forum Lapangan', 'message-square-text', is_route('tilik.forum_index', 'tilik.forum_create', 'tilik.forum_show'), pending_validation_count if tilik_user.has_role(['admin', 'pj_spkrt']) else 0) }}
+                {{ nav_link('tilik.forum_pegangan', 'Pegangan Lapangan', 'book-open', is_route('tilik.forum_pegangan')) }}
+                {% if tilik_user.role == 'pj_spkrt' %}
+                {{ nav_link('tilik.forum_validation_index', 'Menunggu Validasi', 'shield-check', is_route('tilik.forum_validation_*'), pending_validation_count) }}
+                {% endif %}
+                {{ nav_link('tilik.insiden_index', 'Laporan Insiden', 'shield-alert', is_route('tilik.insiden_*')) }}
+            </div>
+        {% endif %}
+    </nav>
+
+    <div class="border-t border-[#2E271F] bg-[#0B0A09] p-4 text-xs text-[#E7E5E4]">
+        <p class="font-semibold text-[#F5F5F4]">{{ tilik_user.name }}</p>
+        <p class="font-medium text-[#F59E0B]">{{ tilik_user.role_label() }}</p>
+    </div>
+    {% endif %}
+</aside>

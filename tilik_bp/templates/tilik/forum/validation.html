@@ -1,0 +1,41 @@
+{% extends "tilik/layouts/app.html" %}
+{% from "tilik/components/macros.html" import badge, pagination %}
+
+{% block title %}Validasi Forum PJ SPKRT{% endblock %}
+{% block page_title %}Antrean Validasi PJ SPKRT{% endblock %}
+{% block page_subtitle %}Pertanyaan dengan jawaban masuk yang memerlukan pengesahan PJ SPKRT untuk Buku Pegangan{% endblock %}
+
+{% block content %}
+<div class="tilik-card overflow-hidden">
+    <div class="flex items-center justify-between border-b border-[#B45309]/80 bg-[#2A2112] px-4 py-3">
+        <p class="text-xs font-bold text-[#FDE68A]">Menunggu Keputusan Validasi ({{ questions.total }})</p>
+        <a href="{{ url_for('tilik.forum_index') }}" class="text-xs font-semibold text-[#FBBF24] hover:underline">Lihat Semua Forum</a>
+    </div>
+
+    <div class="divide-y divide-[#2E271F] bg-[#181614]">
+        {% if questions.items %}
+            {% for q in questions.items %}
+            <div class="flex flex-col justify-between gap-3 p-4 transition hover:bg-[#211E1A] sm:flex-row sm:items-center">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        {{ badge('warning', 'Menunggu Validasi') }}
+                        {{ badge('navy', q.tema) }}
+                        {% if q.nks %}{{ badge('neutral', 'NKS ' ~ q.nks.kode_nks) }}{% endif %}
+                    </div>
+                    <h2 class="mt-2 text-sm font-bold text-[#F5F5F4]">{{ q.judul }}</h2>
+                    <p class="mt-1 text-xs text-[#B8B0A4]">
+                        Penanya: {{ q.user.name if q.user else '-' }} | {{ q.answers | length }} jawaban menunggu review | {{ q.created_at | id_dt('short') }}
+                    </p>
+                </div>
+                <a href="{{ url_for('tilik.forum_show', question_id=q.id) }}" class="tilik-btn-primary shrink-0 text-xs">
+                    Tinjau &amp; Validasi
+                </a>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p class="px-4 py-6 text-center text-xs text-[#B8B0A4]">Semua jawaban forum sudah selesai divalidasi.</p>
+        {% endif %}
+    </div>
+    <div class="px-4 pb-3">{{ pagination(questions) }}</div>
+</div>
+{% endblock %}

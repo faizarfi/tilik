@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <title>Laporan Pendataan SPKRT #{{ report.id }}</title>
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 12mm 13mm 12mm 13mm;
+        }
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            font-size: 8.5pt;
+            line-height: 1.38;
+            color: #181614;
+            margin: 0;
+        }
+        table {
+            width: 100%;
+        }
+        .header-brand {
+            border-bottom: 2px solid #C2410C;
+            padding-bottom: 6px;
+            margin-bottom: 8px;
+        }
+        .doc-title {
+            text-align: center;
+            font-size: 11.5pt;
+            font-weight: bold;
+            letter-spacing: 0.4px;
+            color: #181614;
+            margin: 6px 0 9px 0;
+            text-transform: uppercase;
+        }
+        .sheet {
+            width: 100%;
+            margin-bottom: 7px;
+        }
+        .sheet td, .sheet th {
+            border: 1px solid #443C32;
+            padding: 4px 6px;
+            vertical-align: top;
+            font-size: 8.2pt;
+            color: #181614;
+        }
+        .section-row td, .section-row th {
+            background-color: #FEF3C7;
+            color: #9A3412;
+            font-weight: bold;
+            font-size: 8.5pt;
+            text-align: left;
+            padding: 4px 7px;
+            border: 1px solid #443C32;
+            border-left: 3px solid #C2410C;
+        }
+        .subhead th {
+            background-color: #FAF5EB;
+            color: #181614;
+            font-weight: bold;
+            text-align: center;
+            padding: 4px 6px;
+        }
+        .lbl {
+            font-weight: bold;
+            width: 21%;
+            color: #181614;
+        }
+        .val {
+            width: 29%;
+        }
+        .lbl2 {
+            font-weight: bold;
+            width: 24%;
+            color: #181614;
+        }
+        .val2 {
+            width: 26%;
+        }
+        .sig-box {
+            text-align: center;
+            vertical-align: middle;
+            padding: 4px;
+            height: 48px;
+        }
+        .check-item {
+            margin-bottom: 2px;
+        }
+        .check-mark {
+            font-weight: bold;
+            color: #9A3412;
+        }
+        .photo-cell {
+            width: 50%;
+            height: 148px;
+            text-align: center;
+            vertical-align: middle;
+            background-color: #FAF8F4;
+            padding: 6px;
+        }
+        .photo-caption-row td {
+            background-color: #FFFFFF;
+            text-align: center;
+            font-weight: bold;
+            font-size: 8.2pt;
+            color: #181614;
+            padding: 4px 6px;
+        }
+        .foot-note {
+            margin-top: 5px;
+            font-size: 7.5pt;
+            color: #57534E;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+    <div class="header-brand">
+        <table cellspacing="0" cellpadding="0">
+            <tr>
+                {% if logo_data_uri %}
+                <td style="width: 40px; vertical-align: middle;">
+                    <img src="{{ logo_data_uri }}" width="32" height="32" alt="Logo">
+                </td>
+                {% endif %}
+                <td style="vertical-align: middle;">
+                    <div style="font-size: 9.5pt; font-weight: bold; color: #181614;">BADAN PUSAT STATISTIK KABUPATEN KARANGANYAR</div>
+                    <div style="font-size: 7.8pt; color: #57534E; margin-top: 1px;">TILIK-SPKRT 2027 &middot; Laporan Pendataan &amp; Pengawasan Lapangan ({{ report.peran_label() }})</div>
+                </td>
+                <td style="width: 145px; text-align: right; vertical-align: middle; font-size: 7.8pt; color: #57534E;">
+                    <div>NKS: {{ report.nks.kode_nks if report.nks else '-' }}</div>
+                    <div>Kecamatan: {{ report.kecamatan }}</div>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="doc-title">LAPORAN PENDATAAN SPKRT</div>
+
+    <table class="sheet" cellspacing="0" cellpadding="0">
+        <tr class="section-row">
+            <td colspan="4">A. UMUM</td>
+        </tr>
+        <tr>
+            <td class="lbl">1. Nama Petugas</td>
+            <td class="val">{{ report.nama_petugas }} ({{ report.peran_label() }})</td>
+            <td class="lbl2">4. Anggaran/Kegiatan yang membiayai</td>
+            <td class="val2">{{ report.anggaran_membiayai }}</td>
+        </tr>
+        <tr>
+            <td class="lbl">2. Tujuan</td>
+            <td class="val">{{ report.tujuan }}</td>
+            <td class="lbl2">5. Anggaran/Kegiatan yang diperiksa</td>
+            <td class="val2">{{ report.anggaran_diperiksa }}</td>
+        </tr>
+        <tr>
+            <td class="lbl">3. Jadwal/Tanggal Kunjungan</td>
+            <td class="val">
+                {% if report.tanggal_kunjungan %}
+                {{ report.tanggal_kunjungan.day }}-{{ report.tanggal_kunjungan.month }}-{{ report.tanggal_kunjungan.year }} ({{ report.tanggal_kunjungan | id_dt('full_date') }})
+                {% else %}-{% endif %}
+            </td>
+            <td class="lbl2">6. Tanda Tangan Petugas</td>
+            <td class="val2 sig-box">
+                {% if signature_pdf %}
+                <img src="{{ signature_pdf.uri }}" width="{{ signature_pdf.w }}" height="{{ signature_pdf.h }}" alt="Tanda Tangan Petugas">
+                {% else %}
+                <span style="color: #78716C; font-size: 7.5pt;">(Belum ditandatangani secara digital)</span>
+                {% endif %}
+            </td>
+        </tr>
+    </table>
+
+    {% set is_pml = (report.peran_pelapor == 'pml') %}
+    {% set akt_label = 'Pengawasan dan Pemeriksaan Hasil Pendataan' if is_pml else 'Pendataan' %}
+    {% set dash_label = 'Pengawasan Hasil Pendataan' if is_pml else 'Pendataan' %}
+
+    <table class="sheet" cellspacing="0" cellpadding="0">
+        <tr class="section-row">
+            <td colspan="3">B. URUTAN KEGIATAN (RINGKASAN HASIL)</td>
+        </tr>
+        <tr>
+            <td colspan="3">
+                1. Urutan kegiatan {{ akt_label }} Rumah Tangga Sampel Survei Pola Konsumsi Rumah Tangga (SPKRT) 2027 di Kecamatan {{ report.kecamatan }}, yaitu sbb:
+            </td>
+        </tr>
+        <tr class="subhead">
+            <th style="width: 24%;">Tempat</th>
+            <th style="width: 44%;">Detail Kegiatan</th>
+            <th style="width: 32%;">Keterangan</th>
+        </tr>
+        {% if report.kegiatan_items_list %}
+            {% for row in report.kegiatan_items_list %}
+            <tr>
+                <td>{{ row.get('tempat') or '-' }}</td>
+                <td>{{ row.get('detail') or '-' }}</td>
+                <td>{{ row.get('keterangan') or '-' }}</td>
+            </tr>
+            {% endfor %}
+        {% else %}
+            <tr>
+                <td>-</td>
+                <td>-</td>
+                <td>-</td>
+            </tr>
+        {% endif %}
+        <tr>
+            <td colspan="3">
+                Selanjutnya untuk detil dashboard hasil {{ dash_label }} Survei Pola Konsumsi Rumah Tangga (SPKRT) 2027 dapat dilihat pada :<br>
+                <strong>{{ report.dashboard_url }}</strong>
+            </td>
+        </tr>
+        <tr>
+            <td colspan="3">
+                <div style="margin-bottom: 3px;">2. Adapun permasalahan yang ditemui pada saat kegiatan {{ dash_label }} Rumah Tangga Sampel SPKRT 2027 adalah sebagai berikut :</div>
+                {% set checked = report.permasalahan_checklist_list %}
+                {% for opt_key, opt_label in permasalahan_options.items() %}
+                <div class="check-item">
+                    <span class="check-mark">{{ '[v]' if opt_key in checked else '[ ]' }}</span>
+                    <span>{{ opt_label }}</span>
+                </div>
+                {% endfor %}
+                <div style="margin-top: 4px;">
+                    <strong>Tuliskan Permasalahan Lainnya Jika Ada:</strong>
+                    {{ report.permasalahan_lainnya if (report.permasalahan_lainnya or '') | trim != '' else '-' }}
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <table class="sheet" cellspacing="0" cellpadding="0">
+        <tr class="section-row">
+            <td colspan="2">C. PEJABAT DAN TEMPAT YANG DIKUNJUNGI</td>
+        </tr>
+        <tr class="subhead">
+            <th style="width: 50%;">Nama Pejabat</th>
+            <th style="width: 50%;">Jabatan Pejabat</th>
+        </tr>
+        <tr>
+            <td>{{ report.nama_pejabat if (report.nama_pejabat or '') | trim != '' else '-' }}</td>
+            <td>{{ report.jabatan_pejabat if (report.jabatan_pejabat or '') | trim != '' else '-' }}</td>
+        </tr>
+    </table>
+
+    <table class="sheet" cellspacing="0" cellpadding="0">
+        <tr class="section-row">
+            <td colspan="2">D. FOTO KEGIATAN</td>
+        </tr>
+        <tr>
+            <td class="photo-cell">
+                {% if foto1_pdf %}
+                <img src="{{ foto1_pdf.uri }}" width="{{ foto1_pdf.w }}" height="{{ foto1_pdf.h }}" alt="Bukti Foto 1">
+                {% else %}
+                <span style="color: #78716C; font-size: 8pt;">Belum ada Bukti Foto 1</span>
+                {% endif %}
+            </td>
+            <td class="photo-cell">
+                {% if foto2_pdf %}
+                <img src="{{ foto2_pdf.uri }}" width="{{ foto2_pdf.w }}" height="{{ foto2_pdf.h }}" alt="Bukti Foto 2">
+                {% else %}
+                <span style="color: #78716C; font-size: 8pt;">Belum ada Bukti Foto 2</span>
+                {% endif %}
+            </td>
+        </tr>
+        <tr class="photo-caption-row">
+            <td>BUKTI FOTO 1</td>
+            <td>BUKTI FOTO 2</td>
+        </tr>
+    </table>
+
+    <div class="foot-note">
+        Dicetak dari TILIK-SPKRT 2027 pada {{ generated_at | id_dt('full') }} WIB &middot; ID Laporan #{{ report.id }}
+    </div>
+</body>
+</html>

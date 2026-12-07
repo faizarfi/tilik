@@ -1,0 +1,79 @@
+{% extends "tilik/layouts/app.html" %}
+
+{% block title %}Ajukan Pertanyaan Forum{% endblock %}
+{% block page_title %}Ajukan Pertanyaan Baru{% endblock %}
+{% block page_subtitle %}Sampaikan permasalahan konseptual atau kasus dokumen untuk dibahas dan divalidasi PJ SPKRT{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl">
+    <div class="mb-4">
+        <a href="{{ url_for('tilik.forum_index') }}" class="tilik-btn-secondary min-h-[44px] text-sm">&larr; Kembali ke Forum</a>
+    </div>
+
+    <div class="tilik-card p-5 sm:p-6">
+        <h2 class="mb-3 text-base font-bold text-[#FBBF24]">Tanya Sesama Petugas</h2>
+        <div class="mb-4 rounded-xl border border-[#B45309]/80 bg-[#2A2112] p-3 text-sm text-[#FDE68A]">
+            <strong>Aturan Privasi Responden:</strong> Sebutkan kode NKS dan Nomor Urut Sampel saja. Dilarang menulis nama responden, NIK, alamat lengkap, nomor HP, atau melampirkan foto dokumen.
+        </div>
+
+        <form method="post" action="{{ url_for('tilik.forum_create') }}" class="space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div>
+                <label for="q-judul" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Judul Pertanyaan</label>
+                <input id="q-judul" name="judul" type="text" required maxlength="200"
+                       value="{{ old('judul', '') }}"
+                       placeholder="Ringkasan singkat kasus atau pertanyaan"
+                       class="tilik-input w-full text-base sm:text-sm">
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-3">
+                <div>
+                    <label for="q-tema" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Tema</label>
+                    {% set old_tema = old('tema', '') %}
+                    <select id="q-tema" name="tema" required class="tilik-input w-full text-base sm:text-sm">
+                        <option value="">-- Pilih Tema --</option>
+                        {% for t in temas %}
+                        <option value="{{ t }}" {{ 'selected' if old_tema == t else '' }}>{{ t }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="q-dok" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Jenis Dokumen</label>
+                    {% set old_dok = old('jenis_dokumen', '') %}
+                    <select id="q-dok" name="jenis_dokumen" required class="tilik-input w-full text-base sm:text-sm">
+                        <option value="">-- Pilih Jenis --</option>
+                        {% for jd in jenis_dokumen %}
+                        <option value="{{ jd }}" {{ 'selected' if old_dok == jd else '' }}>{{ jd }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="q-nks" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">NKS Terkait (Opsional)</label>
+                    {% set old_nid = old('nks_id', '') %}
+                    <select id="q-nks" name="nks_id" class="tilik-input w-full text-base sm:text-sm">
+                        <option value="">Umum / Lintas NKS</option>
+                        {% for n in nks_list %}
+                        <option value="{{ n.id }}" {{ 'selected' if old_nid|string == n.id|string else '' }}>{{ n.kode_nks }} ({{ n.kecamatan }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label for="q-uraian" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Uraian Kasus Lengkap</label>
+                <textarea id="q-uraian" name="uraian_kasus" rows="6" required minlength="10" maxlength="3000"
+                          placeholder="Jelaskan blok, rincian pertanyaan kuesioner, dan kondisi yang ditemukan..."
+                          class="tilik-input w-full py-2 text-base sm:text-sm">{{ old('uraian_kasus', '') }}</textarea>
+            </div>
+
+            <div class="flex flex-col sm:flex-row justify-end gap-2 pt-2">
+                <a href="{{ url_for('tilik.forum_index') }}" class="tilik-btn-secondary min-h-[48px] text-sm">Batal</a>
+                <button type="submit" class="tilik-btn-primary min-h-[48px] text-sm font-bold">Kirim Pertanyaan</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

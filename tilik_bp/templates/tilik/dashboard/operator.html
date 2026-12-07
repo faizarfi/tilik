@@ -1,0 +1,121 @@
+{% extends "tilik/layouts/app.html" %}
+{% from "tilik/components/macros.html" import badge, pagination %}
+
+{% block title %}Dashboard Operator{% endblock %}
+{% block page_title %}Dashboard Operator Entri{% endblock %}
+{% block page_subtitle %}Monitoring penerimaan batch pengolahan, kualitas entri Webentry, dan tindak lanjut error{% endblock %}
+
+{% block content %}
+<div class="tilik-card mb-5 overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E271F] bg-[#12100E] px-4 py-3">
+        <div>
+            <h2 class="text-sm font-bold text-[#FBBF24]">Monitoring Pengolahan NKS Tugas Anda</h2>
+            <p class="text-xs text-[#B8B0A4]">Status Webentry: {{ 'Terintegrasi' if webentry_integrated else 'Belum ada sinkronisasi Webentry' }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ url_for('tilik.monitoring_pengolahan') }}" class="tilik-btn-gold min-h-[44px] text-xs">Monitoring Pengolahan</a>
+            <a href="{{ url_for('tilik.batch_index') }}" class="tilik-btn-secondary min-h-[44px] text-xs">Kelengkapan Batch</a>
+            <a href="{{ url_for('tilik.resume_index') }}" class="tilik-btn-primary min-h-[44px] text-xs">Catat Resume Masalah</a>
+        </div>
+    </div>
+
+    <div class="md:hidden space-y-3 p-4">
+        {% if operator_monitoring.items %}
+            {% for assign in operator_monitoring.items %}
+            <div class="rounded-xl border border-[#2E271F] bg-[#141210] p-4 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <a href="{{ url_for('tilik.nks_show', nks_id=assign.nks_id) }}" class="text-base font-bold text-[#FBBF24] hover:underline">
+                            NKS {{ assign.nks.kode_nks if assign.nks else assign.nks_id }}
+                        </a>
+                        <p class="text-xs text-[#E7E5E4]">{{ assign.nks.kecamatan if assign.nks else '-' }}</p>
+                    </div>
+                    {% if assign.has_webentry_data %}
+                    {{ badge('success', (assign.clean_count or 0) ~ ' (' ~ (assign.clean_percent or 0) ~ '%)') }}
+                    {% else %}
+                    {{ badge('neutral', 'Belum Sinkron') }}
+                    {% endif %}
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div class="rounded-lg border border-[#2E271F] bg-[#12100E] p-2.5">
+                        <span class="block text-[11px] text-[#B8B0A4]">Di Pengolahan</span>
+                        <span class="font-bold text-[#F5F5F4]">{{ assign.dokumen_diproses }} / {{ assign.total_dokumen }}</span>
+                    </div>
+                    <div class="rounded-lg border border-[#2E271F] bg-[#12100E] p-2.5">
+                        <span class="block text-[11px] text-[#B8B0A4]">Error / Warning</span>
+                        <span class="font-bold text-[#F5F5F4]">{{ assign.error_count if assign.has_webentry_data else '-' }} / {{ assign.warning_unconfirmed }}</span>
+                    </div>
+                </div>
+                <p class="text-xs text-[#B8B0A4]">Umur Error: <strong class="text-[#F5F5F4]">{{ assign.umur_error_hari ~ ' hari' if assign.umur_error_hari is not none else '-' }}</strong></p>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p class="py-6 text-center text-xs text-[#B8B0A4]">Belum ada penugasan pengolahan aktif untuk akun Anda.</p>
+        {% endif %}
+    </div>
+
+    <div class="hidden md:block overflow-x-auto">
+        <table class="min-w-full divide-y divide-[#2E271F] text-left text-xs text-[#F5F5F4]">
+            <thead class="bg-[#12100E] text-[11px] font-bold uppercase text-[#FBBF24]">
+                <tr>
+                    <th class="px-4 py-2.5">NKS</th>
+                    <th class="px-4 py-2.5">Kecamatan</th>
+                    <th class="px-4 py-2.5">Di Pengolahan</th>
+                    <th class="px-4 py-2.5">Clean Webentry</th>
+                    <th class="px-4 py-2.5">Error</th>
+                    <th class="px-4 py-2.5">Warning Belum Konfirmasi</th>
+                    <th class="px-4 py-2.5">Umur Error</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[#2E271F] bg-[#181614]">
+                {% if operator_monitoring.items %}
+                    {% for assign in operator_monitoring.items %}
+                    <tr class="hover:bg-[#211E1A]">
+                        <td class="px-4 py-2.5 font-bold text-[#FBBF24]">
+                            <a href="{{ url_for('tilik.nks_show', nks_id=assign.nks_id) }}" class="hover:underline">
+                                {{ assign.nks.kode_nks if assign.nks else assign.nks_id }}
+                            </a>
+                        </td>
+                        <td class="px-4 py-2.5 text-[#E7E5E4]">{{ assign.nks.kecamatan if assign.nks else '-' }}</td>
+                        <td class="px-4 py-2.5 font-semibold text-[#F5F5F4]">{{ assign.dokumen_diproses }} / {{ assign.total_dokumen }}</td>
+                        <td class="px-4 py-2.5">
+                            {% if assign.has_webentry_data %}
+                            {{ badge('success', (assign.clean_count or 0) ~ ' (' ~ (assign.clean_percent or 0) ~ '%)') }}
+                            {% else %}
+                            {{ badge('neutral', 'Belum Sinkron') }}
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-2.5">
+                            {% if assign.has_webentry_data and (assign.error_count or 0) > 0 %}
+                            {{ badge('danger', assign.error_count ~ ' error') }}
+                            {% elif assign.has_webentry_data %}
+                            {{ badge('success', '0') }}
+                            {% else %}-{% endif %}
+                        </td>
+                        <td class="px-4 py-2.5">
+                            {% if assign.warning_unconfirmed > 0 %}
+                            {{ badge('warning', assign.warning_unconfirmed ~ ' dok') }}
+                            {% else %}0{% endif %}
+                        </td>
+                        <td class="px-4 py-2.5 text-[#E7E5E4]">
+                            {{ assign.umur_error_hari ~ ' hari' if assign.umur_error_hari is not none else '-' }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="7" class="px-4 py-6 text-center text-xs text-[#B8B0A4]">
+                            Belum ada penugasan pengolahan aktif untuk akun Anda.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+    <div class="px-4 pb-3">
+        {{ pagination(operator_monitoring) }}
+    </div>
+</div>
+
+{% include "tilik/dashboard/_shared.html" %}
+{% endblock %}

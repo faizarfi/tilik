@@ -1,0 +1,491 @@
+{% extends "tilik/layouts/app.html" %}
+
+{% set is_ppl = (tilik_user.role == 'ppl') %}
+
+{% block title %}{{ 'Beranda PPL & Kirim ke PML' if is_ppl else 'Laporan Posisi Dokumen' }}{% endblock %}
+{% block page_title %}{{ 'Kirim Dokumen ke PML' if is_ppl else 'Laporan Pergerakan Posisi Dokumen' }}{% endblock %}
+{% block page_subtitle %}{{ 'Langkah mudah lapor posisi dokumen dan buat laporan pendataan lapangan' if is_ppl else 'Pilih NKS dan bulan, sentuh satu atau lebih nomor urut sampel, lalu tentukan posisi baru dokumen' }}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl space-y-6">
+    {% if is_ppl %}
+    <section aria-labelledby="ppl-welcome" class="tilik-card space-y-4 border-[#CA8A04]/70 p-5 sm:p-6">
+        <div>
+            <h2 id="ppl-welcome" class="text-xl font-bold text-[#FBBF24] sm:text-2xl">Halo, {{ tilik_user.name }}</h2>
+            <p class="mt-1.5 text-base leading-relaxed text-[#F5F5F4]">
+                Gunakan 2 tombol cepat di bawah ini atau isi formulir 4 langkah mudah untuk melaporkan dokumen yang sudah Anda cacah ke PML.
+            </p>
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <a href="{{ url_for('tilik.kegiatan_create') }}"
+               class="tilik-btn-gold min-h-[58px] justify-start px-5 text-left text-base font-bold">
+                <i data-lucide="clipboard-check" class="h-6 w-6 shrink-0" aria-hidden="true"></i>
+                <span>Buat Laporan Pendataan (PDF)</span>
+            </a>
+            <a href="{{ url_for('tilik.kegiatan_index') }}"
+               class="tilik-btn-secondary min-h-[58px] justify-start px-5 text-left text-base font-bold">
+                <i data-lucide="file-down" class="h-6 w-6 shrink-0 text-[#FBBF24]" aria-hidden="true"></i>
+                <span>Lihat Daftar Laporan Saya</span>
+            </a>
+        </div>
+    </section>
+    {% else %}
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <p class="text-sm text-[#D6D3D1]">
+                Pilih NKS dan bulan, centang satu atau beberapa nomor urut sampel, lalu tentukan posisi baru dokumen.
+            </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ url_for('tilik.laporan_history') }}" class="tilik-btn-secondary shrink-0 text-xs">
+                Riwayat Posisi
+            </a>
+            {% if tilik_user.has_role(['admin', 'pml']) %}
+            <a href="{{ url_for('tilik.kegiatan_index') }}" class="tilik-btn-gold shrink-0 text-xs">
+                <i data-lucide="clipboard-check" class="h-4 w-4" aria-hidden="true"></i>
+                <span>Laporan Pendataan (PDF)</span>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <script type="application/json" id="posisi-init-data">
+        {{ {
+            "options": sampel_options_json,
+            "targetPml": nks_target_pml,
+            "selectedNoUrut": selected_no_urut or "",
+            "oldSelected": old('no_urut_sampel_list', []),
+            "endpointUrl": url_for('tilik.laporan_sampel_options'),
+            "isPpl": is_ppl
+        } | tojson }}
+    </script>
+
+    <div class="tilik-card p-5 sm:p-7">
+        {% if not nks_list %}
+        <div class="rounded-xl border border-[#CA8A04]/70 bg-[#261E11] p-5 text-base text-[#FEF3C7]">
+            Belum ada NKS aktif yang ditugaskan kepada akun Anda. Hubungi Admin SPKRT untuk mendapatkan penugasan NKS.
+        </div>
+        {% else %}
+        {% if is_ppl %}
+        <h2 class="mb-4 text-lg font-bold text-[#FBBF24]">Kirim Dokumen Sampel ke PML</h2>
+        {% endif %}
+
+        <form method="post"
+              action="{{ url_for('tilik.laporan_posisi') }}"
+              id="laporan-posisi-form"
+              class="space-y-6">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="pos-nks" class="block font-bold text-[#F5F5F4] {{ 'text-base' if is_ppl else 'text-sm' }}">
+                        1. Pilih NKS
+                    </label>
+                    {% set cur_nks = old('nks_id', selected_nks_id) %}
+                    <select id="pos-nks"
+                            name="nks_id"
+                            required
+                            class="tilik-input mt-2 {{ 'min-h-[54px] text-base' if is_ppl else 'min-h-[48px] text-base sm:text-sm' }}">
+                        {% for n in nks_list %}
+                        <option value="{{ n.id }}" {{ 'selected' if cur_nks|string == n.id|string else '' }}>
+                            {{ n.kode_nks }} - {{ n.kecamatan }} ({{ n.ppl_kode or 'PPL' }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="pos-bulan" class="block font-bold text-[#F5F5F4] {{ 'text-base' if is_ppl else 'text-sm' }}">
+                        2. Pilih Bulan
+                    </label>
+                    {% set cur_bulan = old('bulan', selected_bulan) %}
+                    <select id="pos-bulan"
+                            name="bulan"
+                            required
+                            class="tilik-input mt-2 {{ 'min-h-[54px] text-base' if is_ppl else 'min-h-[48px] text-base sm:text-sm' }}">
+                        {% for bln in bulans %}
+                        <option value="{{ bln }}" {{ 'selected' if cur_bulan == bln else '' }}>{{ bln }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="rounded-xl border border-[#CA8A04]/70 bg-[#241E11] px-4 py-3.5 text-[#FDE68A] {{ 'text-base' if is_ppl else 'text-xs' }}">
+                <span class="font-bold">PML Penerima Laporan:</span>
+                <span id="pos-target-pml" class="font-bold text-white">-</span>
+            </div>
+
+            <div class="space-y-3">
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <span class="block font-bold text-[#F5F5F4] {{ 'text-base' if is_ppl else 'text-sm' }}">
+                        3. Sentuh Nomor Urut Sampel
+                        <span id="pos-selected-count" class="font-normal text-[#D6D3D1]">(0 dipilih)</span>
+                    </span>
+                    <div class="flex flex-wrap gap-2">
+                        {% if is_ppl %}
+                        <button type="button"
+                                id="btn-select-pending"
+                                class="tilik-btn-secondary min-h-[44px] px-3.5 text-sm font-bold text-[#FDE68A]">
+                            Pilih Yang Belum Di PML
+                        </button>
+                        {% endif %}
+                        <button type="button"
+                                id="btn-toggle-all"
+                                class="tilik-btn-secondary min-h-[44px] px-3.5 {{ 'text-sm font-bold' if is_ppl else 'text-xs' }}">
+                            Pilih Semua
+                        </button>
+                    </div>
+                </div>
+
+                <p id="pos-loading" class="hidden text-sm font-medium text-[#FBBF24]">Memuat daftar nomor urut sampel...</p>
+                <p id="pos-error" class="hidden text-sm font-semibold text-[#FCA5A5]"></p>
+                <p id="pos-hint" role="status" aria-live="polite" class="hidden rounded-xl border border-[#CA8A04]/70 bg-[#261E11] px-3.5 py-2.5 text-sm text-[#FEF3C7]"></p>
+
+                <div id="pos-sampel-grid"
+                     class="grid gap-2.5 {{ 'grid-cols-2 sm:grid-cols-3' if is_ppl else 'grid-cols-2 sm:grid-cols-5' }}">
+                </div>
+            </div>
+
+            {% if is_ppl %}
+            <fieldset>
+                <legend class="block text-base font-bold text-[#F5F5F4]">4. Mau Dilaporkan Ke Mana?</legend>
+                {% set cur_pos = old('posisi_baru', 'pml') %}
+                <div class="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label class="flex min-h-[68px] cursor-pointer items-start gap-3.5 rounded-xl border border-[#CA8A04]/70 bg-[#18140E] p-4 text-base text-[#F5F5F4] transition hover:border-[#F59E0B]">
+                        <input type="radio"
+                               name="posisi_baru"
+                               value="pml"
+                               {{ 'checked' if cur_pos == 'pml' else '' }}
+                               required
+                               class="mt-1 h-6 w-6 shrink-0 border-[#756752] bg-[#0D0C0B] text-[#EA580C]">
+                        <span>
+                            <strong class="block text-base text-[#FBBF24]">Serahkan ke PML Pengawas</strong>
+                            <span class="block text-sm text-[#D6D3D1]">Dokumen selesai dicacah &amp; dikirim ke PML</span>
+                        </span>
+                    </label>
+
+                    <label class="flex min-h-[68px] cursor-pointer items-start gap-3.5 rounded-xl border border-[#443C32] bg-[#12100E] p-4 text-base text-[#F5F5F4] transition hover:border-[#CA8A04]">
+                        <input type="radio"
+                               name="posisi_baru"
+                               value="ppl"
+                               {{ 'checked' if cur_pos == 'ppl' else '' }}
+                               required
+                               class="mt-1 h-6 w-6 shrink-0 border-[#756752] bg-[#0D0C0B] text-[#EA580C]">
+                        <span>
+                            <strong class="block text-base text-[#F5F5F4]">Masih Saya Bawa (Di PPL)</strong>
+                            <span class="block text-sm text-[#D6D3D1]">Dokumen baru diambil dari rumah tangga</span>
+                        </span>
+                    </label>
+
+                    <label class="flex min-h-[54px] cursor-pointer items-center gap-3.5 rounded-xl border border-[#443C32] bg-[#12100E] px-4 py-3 text-base text-[#D6D3D1] transition hover:border-[#CA8A04] sm:col-span-2">
+                        <input type="radio"
+                               name="posisi_baru"
+                               value="responden"
+                               {{ 'checked' if cur_pos == 'responden' else '' }}
+                               required
+                               class="h-5 w-5 shrink-0 border-[#756752] bg-[#0D0C0B] text-[#EA580C]">
+                        <span>Koreksi Posisi: Masih Di Responden</span>
+                    </label>
+                </div>
+            </fieldset>
+
+            <div class="space-y-3 rounded-xl border border-[#2E271F] bg-[#12100E] p-4">
+                <p class="text-base text-[#E7E5E4]">
+                    <strong class="text-[#FBBF24]">Petugas Pelapor:</strong> {{ tilik_user.name }} ({{ tilik_user.kode_petugas or tilik_user.name }})
+                </p>
+                <input type="hidden" name="dilaporkan_oleh" value="{{ old('dilaporkan_oleh', tilik_user.kode_petugas or tilik_user.name) }}">
+
+                <div>
+                    <label for="pos-ket" class="block text-base font-bold text-[#F5F5F4]">
+                        Catatan Singkat <span class="font-normal text-[#D6D3D1]">(boleh dikosongkan)</span>
+                    </label>
+                    <textarea id="pos-ket"
+                              name="keterangan"
+                              rows="2"
+                              maxlength="500"
+                              placeholder="Contoh: Dokumen lengkap diserahkan ke PML"
+                              class="tilik-input mt-2 py-2.5 text-base">{{ old('keterangan', '') }}</textarea>
+                </div>
+            </div>
+            {% else %}
+            <fieldset>
+                <legend class="block text-sm font-bold text-[#F5F5F4]">4. Posisi Baru Dokumen</legend>
+                {% set cur_pos = old('posisi_baru', 'pml') %}
+                <div class="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {% for pk, pl in posisi_list.items() %}
+                    <label class="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border border-[#443C32] bg-[#12100E] px-4 py-3 text-sm font-semibold text-[#F5F5F4] transition hover:border-[#CA8A04]">
+                        <input type="radio"
+                               name="posisi_baru"
+                               value="{{ pk }}"
+                               {{ 'checked' if cur_pos == pk else '' }}
+                               required
+                               class="h-5 w-5 border-[#756752] bg-[#0D0C0B] text-[#EA580C]">
+                        <span>{{ pl }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+
+            <div>
+                <label for="pos-pelapor" class="block text-sm font-bold text-[#F5F5F4]">
+                    5. Petugas Pelapor <span class="font-normal text-[#B8B0A4]">(kode petugas Anda)</span>
+                </label>
+                <input id="pos-pelapor"
+                       name="dilaporkan_oleh"
+                       type="text"
+                       maxlength="120"
+                       value="{{ old('dilaporkan_oleh', tilik_user.kode_petugas or tilik_user.name) }}"
+                       placeholder="Contoh: PPL-01 atau PML-01"
+                       class="tilik-input mt-2 min-h-[48px] text-base sm:text-sm">
+            </div>
+
+            <div>
+                <label for="pos-ket" class="block text-sm font-bold text-[#F5F5F4]">
+                    6. Keterangan <span class="font-normal text-[#B8B0A4]">(opsional, tanpa data pribadi responden)</span>
+                </label>
+                <textarea id="pos-ket"
+                          name="keterangan"
+                          rows="2"
+                          maxlength="500"
+                          placeholder="Contoh: Dokumen diserahkan ke PML setelah pencacahan selesai"
+                          class="tilik-input mt-2 py-2.5 text-base sm:text-sm">{{ old('keterangan', '') }}</textarea>
+            </div>
+            {% endif %}
+
+            <button type="submit"
+                    id="pos-submit-btn"
+                    class="tilik-btn-primary w-full {{ 'min-h-[60px] text-lg font-bold' if is_ppl else 'min-h-[52px] text-base' }}">
+                <span id="pos-submit-label">Kirim Laporan Posisi</span>
+            </button>
+        </form>
+        {% endif %}
+    </div>
+
+    <section aria-labelledby="heading-riwayat-singkat" class="tilik-card p-5 sm:p-6">
+        <div class="flex items-center justify-between gap-2">
+            <h2 id="heading-riwayat-singkat" class="font-bold text-[#FBBF24] {{ 'text-base' if is_ppl else 'text-sm' }}">Perubahan Posisi Terbaru</h2>
+            <a href="{{ url_for('tilik.laporan_history') }}" class="inline-flex min-h-[44px] items-center font-semibold text-[#FDBA74] hover:underline {{ 'text-sm' if is_ppl else 'text-xs' }}">
+                Lihat Semua Riwayat
+            </a>
+        </div>
+
+        {% if not recent_logs %}
+        <p class="mt-3 text-[#D6D3D1] {{ 'text-sm' if is_ppl else 'text-xs' }}">Belum ada riwayat perpindahan posisi yang tercatat.</p>
+        {% else %}
+        <div class="mt-3 divide-y divide-[#2E271F]">
+            {% for log in recent_logs %}
+            <div class="py-3 {{ 'text-sm' if is_ppl else 'text-xs' }}">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-bold text-[#F5F5F4]">
+                        NKS {{ log.sampel.nks.kode_nks if log.sampel and log.sampel.nks else '-' }} | Sampel {{ log.sampel.no_urut_sampel if log.sampel else '-' }} ({{ log.sampel.bulan if log.sampel else '' }})
+                    </span>
+                    <span class="text-[#B8B0A4]">{{ log.changed_at | id_dt('short') }}</span>
+                </div>
+                <p class="mt-1 text-[#D6D3D1]">
+                    {{ log.posisi_lama_label() }} &rarr; <span class="font-semibold text-[#FBBF24]">{{ log.posisi_baru_label() }}</span>
+                    | Dilaporkan: {{ log.dilaporkan_oleh }}
+                </p>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const raw = document.getElementById('posisi-init-data');
+    if (!raw) return;
+    const state = JSON.parse(raw.textContent || '{}');
+    const nksEl = document.getElementById('pos-nks');
+    const bulanEl = document.getElementById('pos-bulan');
+    const pmlEl = document.getElementById('pos-target-pml');
+    const gridEl = document.getElementById('pos-sampel-grid');
+    const countEl = document.getElementById('pos-selected-count');
+    const submitLabelEl = document.getElementById('pos-submit-label');
+    const loadingEl = document.getElementById('pos-loading');
+    const errorEl = document.getElementById('pos-error');
+    const hintEl = document.getElementById('pos-hint');
+    const toggleAllBtn = document.getElementById('btn-toggle-all');
+    const pendingBtn = document.getElementById('btn-select-pending');
+
+    if (!nksEl || !bulanEl || !gridEl) return;
+
+    let currentOptions = Array.isArray(state.options) ? state.options : [];
+    let selectedSet = new Set(Array.isArray(state.oldSelected) ? state.oldSelected.map(String) : []);
+    if (selectedSet.size === 0 && state.selectedNoUrut) {
+        selectedSet.add(String(state.selectedNoUrut));
+    }
+
+    function editableOptions() {
+        return currentOptions.filter((o) => o.can_report !== false);
+    }
+
+    function updateHint(customMessage) {
+        if (!hintEl) return;
+        if (customMessage) {
+            hintEl.textContent = customMessage;
+            hintEl.classList.remove('hidden');
+            return;
+        }
+        const editable = editableOptions();
+        const pending = editable.filter((o) => o.posisi === 'ppl' || o.posisi === 'responden');
+        if (currentOptions.length > 0 && editable.length === 0) {
+            hintEl.textContent = 'Semua dokumen pada bulan ini sudah di Pengolahan (kantor BPS). Silakan pilih bulan lain seperti BL-2 atau BL-3.';
+            hintEl.classList.remove('hidden');
+        } else if (state.isPpl && editable.length > 0 && pending.length === 0) {
+            hintEl.textContent = 'Semua dokumen bulan ini sudah dikirim ke PML/Pengolahan. Ganti ke BL-2/BL-3 jika ingin kirim dokumen baru, atau sentuh nomor Di PML bila perlu koreksi.';
+            hintEl.classList.remove('hidden');
+        } else {
+            hintEl.textContent = '';
+            hintEl.classList.add('hidden');
+        }
+    }
+
+    function updatePml() {
+        const nid = nksEl.value;
+        pmlEl.textContent = (state.targetPml && state.targetPml[nid]) ? state.targetPml[nid] : 'Belum ditetapkan';
+    }
+
+    function syncCounter() {
+        const count = selectedSet.size;
+        const editable = editableOptions();
+        if (countEl) countEl.textContent = `(${count} dipilih)`;
+        if (submitLabelEl) {
+            submitLabelEl.textContent = count > 0
+                ? `Kirim Laporan Sekarang (${count} Sampel)`
+                : 'Kirim Laporan Posisi';
+        }
+        if (toggleAllBtn) {
+            toggleAllBtn.disabled = editable.length === 0;
+            toggleAllBtn.textContent = (count > 0 && count === editable.length && editable.length > 0)
+                ? 'Batal Semua'
+                : 'Pilih Semua';
+        }
+    }
+
+    function styleTile(label, checked, canReport) {
+        const isPpl = Boolean(state.isPpl);
+        const minH = isPpl ? 'min-h-[80px]' : 'min-h-[54px]';
+        if (!canReport) {
+            label.className = `flex cursor-not-allowed opacity-75 flex-col items-center justify-center rounded-xl border border-[#2E271F] bg-[#141210] px-3 py-3 text-center text-[#B8B0A4] transition ${minH}`;
+        } else if (checked) {
+            label.className = `flex cursor-pointer flex-col items-center justify-center rounded-xl border border-[#F59E0B] bg-[#C2410C] px-3 py-3 text-center text-white shadow-md transition ${minH}`;
+        } else {
+            label.className = `flex cursor-pointer flex-col items-center justify-center rounded-xl border border-[#443C32] bg-[#12100E] px-3 py-3 text-center text-[#F5F5F4] transition hover:border-[#CA8A04] ${minH}`;
+        }
+        const sub = label.querySelector('.tile-pos');
+        if (sub) {
+            const subColor = !canReport ? 'text-[#B8B0A4]' : (checked ? 'text-[#FEF3C7]' : 'text-[#D6D3D1]');
+            sub.className = `tile-pos mt-1 ${isPpl ? 'text-sm font-semibold' : 'text-[11px]'} ${subColor}`;
+        }
+    }
+
+    function renderOptions(list) {
+        currentOptions = Array.isArray(list) ? list : [];
+        if (currentOptions.length === 0) {
+            gridEl.innerHTML = '<div class="col-span-full rounded-xl border border-[#2E271F] bg-[#12100E] p-4 text-sm text-[#D6D3D1]">Belum ada sampel untuk kombinasi NKS dan bulan ini.</div>';
+            updateHint();
+            syncCounter();
+            return;
+        }
+
+        const isPpl = Boolean(state.isPpl);
+        gridEl.innerHTML = '';
+        currentOptions.forEach((item) => {
+            const noUrut = String(item.no_urut_sampel);
+            const canReport = item.can_report !== false;
+            if (!canReport) {
+                selectedSet.delete(noUrut);
+            }
+            const isChecked = canReport && selectedSet.has(noUrut);
+
+            const label = document.createElement('label');
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.name = 'no_urut_sampel_list[]';
+            cb.value = noUrut;
+            cb.checked = isChecked;
+            cb.disabled = !canReport;
+            cb.className = 'sr-only';
+
+            const numSpan = document.createElement('span');
+            numSpan.className = `font-mono font-extrabold ${isPpl ? 'text-2xl' : 'text-sm'}`;
+            numSpan.textContent = noUrut;
+
+            const posSpan = document.createElement('span');
+            posSpan.className = 'tile-pos';
+            posSpan.textContent = canReport ? (item.posisi_label || '') : `${item.posisi_label || ''} (Terkunci)`;
+
+            cb.addEventListener('change', () => {
+                if (!canReport) return;
+                if (cb.checked) selectedSet.add(noUrut);
+                else selectedSet.delete(noUrut);
+                styleTile(label, cb.checked, canReport);
+                syncCounter();
+            });
+
+            label.appendChild(cb);
+            label.appendChild(numSpan);
+            label.appendChild(posSpan);
+            styleTile(label, isChecked, canReport);
+            gridEl.appendChild(label);
+        });
+        updateHint();
+        syncCounter();
+    }
+
+    async function fetchOptions() {
+        updatePml();
+        if (loadingEl) loadingEl.classList.remove('hidden');
+        if (errorEl) errorEl.classList.add('hidden');
+        const url = `${state.endpointUrl}?nks_id=${encodeURIComponent(nksEl.value)}&bulan=${encodeURIComponent(bulanEl.value)}`;
+        try {
+            const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            if (!resp.ok) throw new Error('Gagal memuat daftar sampel untuk NKS ini.');
+            const data = await resp.json();
+            selectedSet = new Set();
+            renderOptions(data.sampels || []);
+        } catch (err) {
+            if (errorEl) {
+                errorEl.textContent = err.message || 'Terjadi kesalahan saat memuat daftar sampel.';
+                errorEl.classList.remove('hidden');
+            }
+        } finally {
+            if (loadingEl) loadingEl.classList.add('hidden');
+        }
+    }
+
+    updatePml();
+    renderOptions(currentOptions);
+    nksEl.addEventListener('change', fetchOptions);
+    bulanEl.addEventListener('change', fetchOptions);
+
+    if (toggleAllBtn) {
+        toggleAllBtn.addEventListener('click', () => {
+            const editable = editableOptions();
+            if (selectedSet.size === editable.length && editable.length > 0) {
+                selectedSet = new Set();
+            } else {
+                selectedSet = new Set(editable.map((o) => String(o.no_urut_sampel)));
+            }
+            renderOptions(currentOptions);
+        });
+    }
+
+    if (pendingBtn) {
+        pendingBtn.addEventListener('click', () => {
+            const pending = editableOptions().filter((o) => o.posisi === 'ppl' || o.posisi === 'responden');
+            selectedSet = new Set(pending.map((o) => String(o.no_urut_sampel)));
+            renderOptions(currentOptions);
+            if (pending.length === 0) {
+                updateHint('Tidak ada dokumen yang menunggu di PPL/Responden pada bulan ini. Coba pilih Bulan BL-2 atau BL-3.');
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

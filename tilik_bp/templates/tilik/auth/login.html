@@ -1,0 +1,221 @@
+{% extends "tilik/layouts/auth.html" %}
+{% block title %}Masuk{% endblock %}
+
+{% block content %}
+<div class="animate-tilik-enter min-h-dvh w-full bg-[#12100E] text-[#F5F5F4] lg:grid lg:grid-cols-12">
+    <section aria-label="Ilustrasi dan ringkasan alur TILIK-SPKRT 2027"
+             class="relative flex flex-col justify-between bg-[#0B0A09] lg:col-span-7 lg:min-h-dvh"
+             x-data="{
+                activeStep: 0,
+                paused: false,
+                steps: [
+                    { num: '01', title: 'Di Responden', desc: 'Dokumen diserahkan saat pendataan awal.' },
+                    { num: '02', title: 'Di PPL', desc: 'Pencacah mengambil dokumen dan melapor ke PML.' },
+                    { num: '03', title: 'Di PML', desc: 'Diperiksa kelengkapan dan konsistensinya oleh pengawas.' },
+                    { num: '04', title: 'Di Pengolahan', desc: 'Masuk tahap entri dan pembersihan NKS.' }
+                ],
+                timer: null,
+                init() {
+                    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                        this.paused = true;
+                        return;
+                    }
+                    this.startCycle();
+                },
+                startCycle() {
+                    this.stopCycle();
+                    this.timer = setInterval(() => {
+                        if (!this.paused) {
+                            this.activeStep = (this.activeStep + 1) % this.steps.length;
+                        }
+                    }, 3500);
+                },
+                stopCycle() {
+                    if (this.timer) {
+                        clearInterval(this.timer);
+                        this.timer = null;
+                    }
+                },
+                togglePause() {
+                    this.paused = !this.paused;
+                }
+             }">
+        <div class="group relative h-52 w-full overflow-hidden sm:h-64 lg:h-full lg:min-h-dvh">
+            <img src="{{ url_for('tilik.static', filename='images/spkrt-login-hero.jpg') }}"
+                 alt="Meja kerja koordinasi dokumen SPKRT 2027 dengan berkas dan pemantauan progres"
+                 width="1200"
+                 height="900"
+                 fetchpriority="high"
+                 class="h-full w-full object-cover object-center opacity-85 transition-transform duration-700 ease-out group-hover:scale-[1.02]">
+
+            <div class="absolute inset-0 bg-gradient-to-t from-[#0A0908]/95 via-[#14100B]/70 to-black/30" aria-hidden="true"></div>
+
+            <div class="absolute inset-x-0 bottom-0 p-5 text-[#F5F5F4] sm:p-8 lg:p-12 xl:p-14">
+                <div class="mx-auto max-w-2xl">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <img src="{{ url_for('tilik.static', filename='images/tilik-logo-mark.png') }}"
+                                 alt="Logo TILIK-SPKRT 2027"
+                                 width="48"
+                                 height="48"
+                                 class="h-11 w-11 shrink-0 rounded-xl border border-[#CA8A04]/80 bg-[#12100E]/95 p-1 object-contain sm:h-12 sm:w-12">
+                            <div class="min-w-0">
+                                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#FBBF24]">
+                                    SPKRT 2027 · BPS
+                                </p>
+                                <h1 class="truncate text-lg font-bold tracking-tight text-white sm:text-2xl lg:text-3xl">
+                                    TILIK-SPKRT 2027
+                                </h1>
+                            </div>
+                        </div>
+
+                        <button type="button"
+                                @click="togglePause()"
+                                :aria-pressed="paused.toString()"
+                                :aria-label="paused ? 'Putar animasi alur' : 'Jeda animasi alur'"
+                                class="hidden min-h-[38px] items-center rounded-lg border border-[#CA8A04]/50 bg-[#12100E]/90 px-3 text-xs font-semibold text-[#FDE68A] transition hover:bg-[#1E1A14] md:inline-flex">
+                            <span x-text="paused ? 'Putar' : 'Jeda'"></span>
+                        </button>
+                    </div>
+
+                    <p class="mt-2.5 hidden text-sm leading-relaxed text-[#E7E5E4] sm:block lg:text-base">
+                        Tracking Informasi &amp; Lintas Kuesioner untuk pemantauan 16 kecamatan, 40 NKS, dan seluruh rumah tangga sampel.
+                    </p>
+
+                    <div class="mt-5 hidden space-y-2.5 md:block">
+                        <div class="grid grid-cols-4 gap-2" role="tablist" aria-label="Tahap posisi dokumen">
+                            <template x-for="(step, idx) in steps" :key="step.num">
+                                <button type="button"
+                                        role="tab"
+                                        :aria-selected="(activeStep === idx).toString()"
+                                        @click="activeStep = idx; paused = true"
+                                        class="min-h-[44px] rounded-xl border px-3 py-2 text-left transition-all duration-200"
+                                        :class="activeStep === idx
+                                            ? 'border-[#F59E0B] bg-[#C2410C] text-white shadow-sm'
+                                            : 'border-[#443C32] bg-[#12100E]/85 text-[#E7E5E4] hover:border-[#CA8A04] hover:bg-[#1E1A14]'">
+                                    <span class="block text-[11px] font-bold"
+                                          :class="activeStep === idx ? 'text-[#FEF3C7]' : 'text-[#FBBF24]'"
+                                          x-text="step.num"></span>
+                                    <span class="block truncate text-xs font-semibold" x-text="step.title"></span>
+                                </button>
+                            </template>
+                        </div>
+
+                        <div class="rounded-xl border border-[#CA8A04]/45 bg-[#12100E]/90 px-4 py-2.5 text-xs text-[#F5F5F4] sm:text-sm">
+                            <span class="font-semibold text-[#FBBF24]" x-text="steps[activeStep].title + ': '"></span>
+                            <span x-text="steps[activeStep].desc"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section aria-label="Formulir masuk pengguna"
+             class="animate-tilik-enter-delay flex min-w-0 flex-col justify-center border-l border-[#2E271F] bg-[#141210] px-5 py-7 sm:px-8 sm:py-10 lg:col-span-5 lg:min-h-dvh lg:px-12 xl:px-14">
+        <div class="mx-auto w-full max-w-md">
+            <div class="border-b border-[#2E271F] pb-5">
+                <div class="mb-4 flex justify-center sm:justify-start">
+                    <img src="{{ url_for('tilik.static', filename='images/tilik-logo.png') }}"
+                         alt="Logo resmi TILIK-SPKRT 2027 Strategi Pengolahan Data"
+                         width="363"
+                         height="226"
+                         fetchpriority="high"
+                         class="h-24 w-auto object-contain sm:h-28">
+                </div>
+                <h2 class="text-xl font-bold tracking-tight text-[#FBBF24] sm:text-2xl">Selamat Datang Kembali</h2>
+                <p class="mt-1.5 text-sm text-[#D6D3D1]">Masuk menggunakan akun petugas resmi Anda untuk melanjutkan pemantauan.</p>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for cat, msg in messages %}
+                    <div role="{{ 'alert' if cat == 'error' else 'status' }}"
+                         class="mt-5 rounded-xl border px-4 py-3 text-sm font-medium {{ 'border-red-700/80 bg-[#2C1111] text-[#FCA5A5]' if cat == 'error' else 'border-[#CA8A04]/70 bg-[#261E11] text-[#FEF3C7]' }}">
+                        {{ msg }}
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <form method="post"
+                  action="{{ url_for('tilik.login') }}"
+                  class="mt-6 space-y-5"
+                  x-data="{ submitting: false, showPassword: false }"
+                  @submit="submitting = true">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ next_url or '' }}">
+
+                <div>
+                    <label for="login" class="block text-sm font-semibold text-[#F5F5F4]">Email atau Username</label>
+                    <input id="login"
+                           name="login"
+                           type="text"
+                           value="{{ old('login', '') }}"
+                           required
+                           autofocus
+                           autocomplete="username"
+                           placeholder="contoh: ppl@example.com / pml@example.com"
+                           class="mt-1.5 block min-h-[48px] w-full rounded-xl border border-[#756752] bg-[#0D0C0B] px-4 py-2.5 text-base text-[#F5F5F4] placeholder:text-[#9E9484] transition duration-150 focus:border-[#F59E0B] focus:bg-[#181614] sm:text-sm">
+                </div>
+
+                <div>
+                    <label for="password" class="block text-sm font-semibold text-[#F5F5F4]">Kata Sandi</label>
+                    <div class="relative mt-1.5">
+                        <input id="password"
+                               name="password"
+                               :type="showPassword ? 'text' : 'password'"
+                               required
+                               autocomplete="current-password"
+                               placeholder="Masukkan kata sandi"
+                               class="block min-h-[48px] w-full rounded-xl border border-[#756752] bg-[#0D0C0B] py-2.5 pl-4 pr-12 text-base text-[#F5F5F4] placeholder:text-[#9E9484] transition duration-150 focus:border-[#F59E0B] focus:bg-[#181614] sm:text-sm">
+
+                        <button type="button"
+                                @click="showPassword = !showPassword"
+                                :aria-pressed="showPassword.toString()"
+                                aria-label="Tampilkan atau sembunyikan kata sandi"
+                                class="absolute inset-y-0 right-1 my-auto inline-flex h-[44px] w-[44px] items-center justify-center rounded-lg text-[#D6D3D1] transition hover:bg-[#26201A] hover:text-[#FBBF24]">
+                            <svg x-show="!showPassword" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                            <svg x-show="showPassword" x-cloak class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>
+                                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+                                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+                                <line x1="2" x2="22" y1="2" y2="22"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                    <label for="remember" class="inline-flex min-h-[44px] items-center gap-2.5 text-sm text-[#E7E5E4]">
+                        <input id="remember"
+                               name="remember"
+                               type="checkbox"
+                               value="1"
+                               {{ 'checked' if old('remember') else '' }}
+                               class="h-4 w-4 rounded border-[#756752] bg-[#0D0C0B] text-[#EA580C]">
+                        <span>Ingat sesi pada perangkat ini</span>
+                    </label>
+                </div>
+
+                <button type="submit"
+                        :disabled="submitting"
+                        class="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#C2410C] px-5 py-3 text-sm font-bold text-white shadow-sm transition duration-150 hover:bg-[#9A3412] active:scale-[0.99] disabled:opacity-60">
+                    <span x-show="!submitting">Masuk ke Portal</span>
+                    <span x-show="submitting" x-cloak>Memverifikasi akun...</span>
+                </button>
+            </form>
+
+            <div class="mt-6 rounded-xl border border-[#3B3228] bg-[#181614] p-4 text-xs leading-relaxed text-[#D6D3D1]">
+                <p class="font-bold text-[#FBBF24]">Kerahasiaan &amp; Akun Wajib Petugas</p>
+                <p class="mt-1">
+                    Portal hanya menyimpan kode NKS, bulan, dan nomor urut sampel tanpa data pribadi responden. Seluruh petugas lapangan (PPL dan PML) serta Operator wajib login menggunakan akun resmi masing-masing untuk pelaporan posisi dokumen.
+                </p>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}

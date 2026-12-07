@@ -1,0 +1,177 @@
+{% extends "tilik/layouts/app.html" %}
+{% from "tilik/components/macros.html" import badge, pagination %}
+
+{% block title %}Laporan Insiden{% endblock %}
+{% block page_title %}Pelaporan Insiden Keamanan &amp; Dokumen{% endblock %}
+{% block page_subtitle %}Laporkan kendala operasional, dokumen tercecer, atau dugaan insiden keamanan secara cepat{% endblock %}
+
+{% block content %}
+<div class="grid gap-6 lg:grid-cols-12">
+    <div class="tilik-card p-5 lg:col-span-5">
+        <h2 class="text-sm font-bold text-[#FBBF24]">Kirim Laporan Insiden</h2>
+        <p class="mt-1 text-xs text-[#B8B0A4]">Notifikasi otomatis dikirimkan ke Admin, Supervisor, dan PJ SPKRT.</p>
+
+        <form method="post" action="{{ url_for('tilik.insiden_index') }}" enctype="multipart/form-data" class="mt-4 space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div>
+                <label for="ins-jenis" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Jenis Insiden</label>
+                {% set old_j = old('jenis_insiden', '') %}
+                <select id="ins-jenis" name="jenis_insiden" required class="tilik-input w-full text-base sm:text-sm">
+                    <option value="">-- Pilih Jenis Insiden --</option>
+                    {% for jk, jl in jenis_list.items() %}
+                    <option value="{{ jk }}" {{ 'selected' if old_j == jk else '' }}>{{ jl }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="ins-nks" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">NKS Terkait (Opsional)</label>
+                {% set old_nid = old('nks_id', '') %}
+                <select id="ins-nks" name="nks_id" class="tilik-input w-full text-base sm:text-sm">
+                    <option value="">Umum / Lintas NKS</option>
+                    {% for n in nks_list %}
+                    <option value="{{ n.id }}" {{ 'selected' if old_nid|string == n.id|string else '' }}>{{ n.kode_nks }} ({{ n.kecamatan }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="ins-uraian" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Kronologi / Uraian (min 10 karakter, tanpa PII)</label>
+                <textarea id="ins-uraian" name="uraian" rows="4" required minlength="10" maxlength="2000"
+                          placeholder="Tuliskan kronologi dan lokasi kejadian tanpa NIK atau nomor telepon..."
+                          class="tilik-input w-full py-2 text-base sm:text-sm">{{ old('uraian', '') }}</textarea>
+            </div>
+
+            <div>
+                <label for="ins-foto" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Foto Bukti Pendukung (Opsional, JPG/PNG/WebP)</label>
+                <input id="ins-foto" name="foto_bukti" type="file" accept="image/*" class="tilik-input w-full py-2 text-sm">
+                <p class="mt-1 text-xs text-[#B8B0A4]">Foto otomatis dikompres ke 50-100 KB saat dipilih (tidak perlu diperkecil manual).</p>
+            </div>
+
+            <label for="ins-pii" class="flex cursor-pointer items-start gap-3 text-sm text-[#D6D3D1]">
+                <input id="ins-pii" name="konfirmasi_tanpa_pii" type="checkbox" value="1" class="mt-0.5 h-5 w-5 rounded border-[#756752] bg-[#0D0C0B] text-[#EA580C]">
+                <span>Saya memastikan foto bukti tidak memuat identitas pribadi responden.</span>
+            </label>
+
+            <button type="submit" class="tilik-btn-primary w-full justify-center min-h-[48px] text-sm font-bold">Kirim Laporan Insiden</button>
+        </form>
+    </div>
+
+    <div id="daftar-insiden" class="tilik-card overflow-hidden lg:col-span-7">
+        <div class="border-b border-[#2E271F] bg-[#12100E] p-4">
+            <search>
+                <form method="get" action="{{ url_for('tilik.insiden_index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
+                    <div>
+                        <label for="f-ins-search" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Cari</label>
+                        <input id="f-ins-search" name="search" type="text" value="{{ filters.get('search', '') }}" placeholder="Kata kunci..." class="tilik-input w-full text-base sm:text-sm">
+                    </div>
+                    <div>
+                        <label for="f-ins-jenis" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Jenis</label>
+                        <select id="f-ins-jenis" name="jenis_insiden" class="tilik-input w-full text-base sm:text-sm">
+                            <option value="">Semua Jenis</option>
+                            {% for jk, jl in jenis_list.items() %}
+                            <option value="{{ jk }}" {{ 'selected' if filters.get('jenis_insiden') == jk else '' }}>{{ jl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="f-ins-status" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Status</label>
+                        <select id="f-ins-status" name="status" class="tilik-input w-full text-base sm:text-sm">
+                            <option value="">Semua Status</option>
+                            {% for sk, sl in status_list.items() %}
+                            <option value="{{ sk }}" {{ 'selected' if filters.get('status') == sk else '' }}>{{ sl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="f-ins-nks" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">NKS</label>
+                        <select id="f-ins-nks" name="nks_id" class="tilik-input w-full text-base sm:text-sm">
+                            <option value="">Semua NKS</option>
+                            {% for n in nks_list %}
+                            <option value="{{ n.id }}" {{ 'selected' if filters.get('nks_id')|string == n.id|string else '' }}>{{ n.kode_nks }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="flex items-end gap-2">
+                        <button type="submit" class="tilik-btn-gold flex-1 min-h-[44px] text-xs">Saring</button>
+                        <a href="{{ url_for('tilik.insiden_index') }}" class="tilik-btn-secondary min-h-[44px] text-xs">Reset</a>
+                    </div>
+                </form>
+            </search>
+        </div>
+
+        <div class="divide-y divide-[#2E271F] bg-[#181614]">
+            {% if incidents.items %}
+                {% set itones = {'dilaporkan': 'danger', 'ditangani': 'warning', 'selesai': 'success'} %}
+                {% for inc in incidents.items %}
+                <div class="p-4 text-xs" x-data="{ editStatus: false }">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                {{ badge('danger', inc.jenis_label()) }}
+                                {{ badge(itones.get(inc.status, 'neutral'), inc.status_label()) }}
+                                {% if inc.nks %}
+                                {{ badge('navy', 'NKS ' ~ inc.nks.kode_nks) }}
+                                {% endif %}
+                            </div>
+                            <p class="mt-1 text-[11px] text-[#B8B0A4]">
+                                Pelapor: <strong class="text-[#F5F5F4]">{{ inc.reporter.name if inc.reporter else '-' }}</strong> | {{ inc.occurred_at | id_dt('short') }}
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <a href="{{ url_for('tilik.insiden_pdf', incident_id=inc.id) }}" class="tilik-btn-secondary min-h-[44px] px-3 py-1 text-xs">PDF Laporan</a>
+                            {% if inc.proof_pdf_path %}
+                            <a href="{{ url_for('tilik.insiden_proof', incident_id=inc.id) }}" target="_blank" class="tilik-btn-secondary min-h-[44px] px-3 py-1 text-xs">Bukti Foto PDF</a>
+                            {% endif %}
+                            {% if tilik_user.has_role(['admin', 'pj_spkrt']) %}
+                            <button type="button" @click="editStatus = !editStatus" class="tilik-btn-gold min-h-[44px] px-3 py-1 text-xs">
+                                Update Status
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <p class="mt-2 rounded-xl border border-[#2E271F] bg-[#12100E] p-3 text-[#F5F5F4]">{{ inc.uraian }}</p>
+
+                    {% if inc.catatan_penanganan %}
+                    <p class="mt-2 text-[11px] text-[#D6D3D1]">
+                        <strong class="text-[#FBBF24]">Catatan Penanganan ({{ inc.handler.name if inc.handler else '-' }}):</strong>
+                        {{ inc.catatan_penanganan }}
+                    </p>
+                    {% endif %}
+
+                    {% if tilik_user.has_role(['admin', 'pj_spkrt']) %}
+                    <form x-show="editStatus" x-cloak method="post" action="{{ url_for('tilik.insiden_update_status', incident_id=inc.id) }}"
+                          class="mt-3 space-y-2 rounded-xl border border-[#CA8A04]/70 bg-[#261E11] p-3">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div>
+                                <label for="inc-st-{{ inc.id }}" class="mb-1 block text-[11px] font-semibold text-[#FDE68A]">Status Penanganan</label>
+                                <select id="inc-st-{{ inc.id }}" name="status" class="tilik-input w-full text-xs">
+                                    {% for sk, sl in status_list.items() %}
+                                    <option value="{{ sk }}" {{ 'selected' if inc.status == sk else '' }}>{{ sl }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label for="inc-cat-{{ inc.id }}" class="mb-1 block text-[11px] font-semibold text-[#FDE68A]">Catatan Penanganan</label>
+                                <input id="inc-cat-{{ inc.id }}" name="catatan_penanganan" type="text" maxlength="1000" value="{{ inc.catatan_penanganan or '' }}" class="tilik-input w-full text-xs">
+                            </div>
+                        </div>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" @click="editStatus = false" class="tilik-btn-secondary text-xs">Batal</button>
+                            <button type="submit" class="tilik-btn-primary text-xs">Simpan Status</button>
+                        </div>
+                    </form>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="px-4 py-6 text-center text-xs text-[#B8B0A4]">Belum ada laporan insiden yang tercatat.</p>
+            {% endif %}
+        </div>
+        <div class="px-4 pb-3">{{ pagination(incidents) }}</div>
+    </div>
+</div>
+{% endblock %}

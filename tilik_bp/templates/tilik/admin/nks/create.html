@@ -1,0 +1,48 @@
+{% extends "tilik/layouts/app.html" %}
+
+{% block title %}Tambah NKS | Admin{% endblock %}
+{% block page_title %}Tambah Data NKS Baru{% endblock %}
+{% block page_subtitle %}Daftarkan wilayah Nomor Kode Sampel baru SPKRT 2027{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-lg">
+    <div class="mb-4">
+        <a href="{{ url_for('tilik.admin_nks_index') }}" class="tilik-btn-secondary text-xs">&larr; Kembali ke Kelola NKS</a>
+    </div>
+
+    <div class="tilik-card p-6">
+        <form method="post" action="{{ url_for('tilik.admin_nks_create') }}" class="space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div>
+                <label for="nk-kode" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Kode NKS</label>
+                <input id="nk-kode" name="kode_nks" type="text" required maxlength="20" value="{{ old('kode_nks', '') }}" placeholder="Contoh: 10041" class="tilik-input w-full text-xs">
+            </div>
+
+            <div>
+                <label for="nk-kec" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Kecamatan</label>
+                <input id="nk-kec" name="kecamatan" type="text" required maxlength="100" value="{{ old('kecamatan', '') }}" class="tilik-input w-full text-xs">
+            </div>
+
+            <div>
+                <label for="nk-ppl" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Kode PPL (Opsional)</label>
+                <input id="nk-ppl" name="ppl_kode" type="text" maxlength="50" value="{{ old('ppl_kode', '') }}" class="tilik-input w-full text-xs">
+            </div>
+
+            <div>
+                <label for="nk-status" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Status NKS</label>
+                {% set cur_st = old('status', 'aktif') %}
+                <select id="nk-status" name="status" required class="tilik-input w-full text-xs">
+                    <option value="aktif" {{ 'selected' if cur_st == 'aktif' else '' }}>Aktif</option>
+                    <option value="nonaktif" {{ 'selected' if cur_st == 'nonaktif' else '' }}>Nonaktif</option>
+                </select>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <a href="{{ url_for('tilik.admin_nks_index') }}" class="tilik-btn-secondary text-xs">Batal</a>
+                <button type="submit" class="tilik-btn-primary text-xs">Simpan NKS</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

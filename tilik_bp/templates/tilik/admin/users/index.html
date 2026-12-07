@@ -1,0 +1,152 @@
+{% extends "tilik/layouts/app.html" %}
+{% from "tilik/components/macros.html" import badge, pagination %}
+
+{% block title %}Kelola Pengguna | Admin{% endblock %}
+{% block page_title %}Manajemen Akun Petugas{% endblock %}
+{% block page_subtitle %}Kelola akun Admin, Supervisor, PJ SPKRT, PML, Operator, PPL beserta status aktif dan audit bulanan{% endblock %}
+
+{% block content %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <p class="text-xs text-[#B8B0A4]">Total {{ users.total }} akun terdaftar dalam sistem.</p>
+    <a href="{{ url_for('tilik.admin_users_create') }}" class="tilik-btn-primary min-h-[44px] text-xs">
+        <i data-lucide="plus" class="h-4 w-4" aria-hidden="true"></i>
+        <span>Tambah Pengguna</span>
+    </a>
+</div>
+
+<div class="tilik-card overflow-hidden">
+    <div class="border-b border-[#2E271F] bg-[#12100E] p-4">
+        <search>
+            <form method="get" action="{{ url_for('tilik.admin_users_index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
+                <div>
+                    <label for="u-search" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Cari Nama / Email / Username</label>
+                    <input id="u-search" name="search" type="text" value="{{ filters.get('search', '') }}" placeholder="Nama atau email..." class="tilik-input w-full text-base sm:text-sm">
+                </div>
+                <div>
+                    <label for="u-role" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Role</label>
+                    <select id="u-role" name="role" class="tilik-input w-full text-base sm:text-sm">
+                        <option value="">Semua Role</option>
+                        {% for rk, rl in roles.items() %}
+                        <option value="{{ rk }}" {{ 'selected' if filters.get('role') == rk else '' }}>{{ rl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="u-status" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Status Aktif</label>
+                    <select id="u-status" name="status" class="tilik-input w-full text-base sm:text-sm">
+                        <option value="">Semua Status</option>
+                        <option value="aktif" {{ 'selected' if filters.get('status') == 'aktif' else '' }}>Aktif</option>
+                        <option value="nonaktif" {{ 'selected' if filters.get('status') == 'nonaktif' else '' }}>Nonaktif</option>
+                    </select>
+                </div>
+                <div class="flex items-end gap-2">
+                    <button type="submit" class="tilik-btn-gold flex-1 min-h-[44px] text-xs">Saring</button>
+                    <a href="{{ url_for('tilik.admin_users_index') }}" class="tilik-btn-secondary min-h-[44px] text-xs">Reset</a>
+                </div>
+            </form>
+        </search>
+    </div>
+
+    <div class="md:hidden space-y-3 p-4">
+        {% if users.items %}
+            {% for u in users.items %}
+            <div class="rounded-xl border border-[#2E271F] bg-[#141210] p-4 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <p class="text-base font-bold text-[#F5F5F4]">{{ u.name }}</p>
+                        <p class="font-mono text-xs text-[#F59E0B]">{{ u.kode_petugas or '-' }} | @{{ u.username or '-' }}</p>
+                    </div>
+                    {{ badge('success' if u.is_active else 'danger', 'Aktif' if u.is_active else 'Nonaktif') }}
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    {{ badge('navy', u.role_label()) }}
+                    <span class="text-[#D6D3D1]">{{ u.active_nks_assignments_count }} NKS aktif</span>
+                </div>
+                <p class="text-xs text-[#B8B0A4]">{{ u.email }}</p>
+                <div class="text-[11px] text-[#B8B0A4]">
+                    Login: {{ u.last_login_at | id_dt('compact') if u.last_login_at else 'Belum pernah' }} | Audit: {{ u.audited_at | id_dt('short_date') if u.audited_at else 'Belum diaudit' }}
+                </div>
+                <div class="flex flex-wrap gap-2 pt-1">
+                    <a href="{{ url_for('tilik.admin_users_edit', user_id=u.id) }}" class="tilik-btn-secondary min-h-[44px] text-xs">Edit</a>
+                    {% if tilik_user and tilik_user.id != u.id %}
+                    <form method="post" action="{{ url_for('tilik.admin_users_toggle_status', user_id=u.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="tilik-btn-secondary min-h-[44px] text-xs">{{ 'Nonaktifkan' if u.is_active else 'Aktifkan' }}</button>
+                    </form>
+                    {% endif %}
+                    <form method="post" action="{{ url_for('tilik.admin_users_audit', user_id=u.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="tilik-btn-gold min-h-[44px] text-xs">Catat Audit</button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p class="py-6 text-center text-xs text-[#B8B0A4]">Tidak ada data pengguna ditemukan.</p>
+        {% endif %}
+    </div>
+
+    <div class="hidden md:block overflow-x-auto">
+        <table class="min-w-full divide-y divide-[#2E271F] text-left text-xs text-[#F5F5F4]">
+            <thead class="bg-[#12100E] text-[11px] font-bold uppercase text-[#FBBF24]">
+                <tr>
+                    <th class="px-4 py-3">Nama / Kode</th>
+                    <th class="px-4 py-3">Email / Username</th>
+                    <th class="px-4 py-3">Role</th>
+                    <th class="px-4 py-3">NKS Aktif</th>
+                    <th class="px-4 py-3">Status</th>
+                    <th class="px-4 py-3">Login &amp; Audit</th>
+                    <th class="px-4 py-3 text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[#2E271F] bg-[#181614]">
+                {% if users.items %}
+                    {% for u in users.items %}
+                    <tr class="hover:bg-[#211E1A]">
+                        <td class="px-4 py-3">
+                            <p class="font-bold text-[#F5F5F4]">{{ u.name }}</p>
+                            <p class="font-mono text-[11px] text-[#F59E0B]">{{ u.kode_petugas or '-' }}</p>
+                        </td>
+                        <td class="px-4 py-3">
+                            <p class="text-[#E7E5E4]">{{ u.email }}</p>
+                            <p class="text-[11px] text-[#B8B0A4]">@{{ u.username or '-' }}</p>
+                        </td>
+                        <td class="px-4 py-3">{{ badge('navy', u.role_label()) }}</td>
+                        <td class="px-4 py-3 font-semibold text-[#F5F5F4]">{{ u.active_nks_assignments_count }} NKS</td>
+                        <td class="px-4 py-3">
+                            {{ badge('success' if u.is_active else 'danger', 'Aktif' if u.is_active else 'Nonaktif') }}
+                        </td>
+                        <td class="px-4 py-3 text-[11px] text-[#B8B0A4]">
+                            <p>Login: {{ u.last_login_at | id_dt('compact') if u.last_login_at else 'Belum pernah' }}</p>
+                            <p>Audit: {{ u.audited_at | id_dt('short_date') if u.audited_at else 'Belum diaudit' }}</p>
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                            <div class="inline-flex flex-wrap justify-end gap-1.5">
+                                <a href="{{ url_for('tilik.admin_users_edit', user_id=u.id) }}" class="tilik-btn-secondary px-2.5 py-1 text-xs">Edit</a>
+
+                                {% if tilik_user and tilik_user.id != u.id %}
+                                <form method="post" action="{{ url_for('tilik.admin_users_toggle_status', user_id=u.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="tilik-btn-secondary px-2.5 py-1 text-xs">
+                                        {{ 'Nonaktifkan' if u.is_active else 'Aktifkan' }}
+                                    </button>
+                                </form>
+                                {% endif %}
+
+                                <form method="post" action="{{ url_for('tilik.admin_users_audit', user_id=u.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="tilik-btn-gold px-2.5 py-1 text-xs">Catat Audit</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr><td colspan="7" class="px-4 py-6 text-center text-xs text-[#B8B0A4]">Tidak ada data pengguna ditemukan.</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+    <div class="px-4 pb-3">{{ pagination(users) }}</div>
+</div>
+{% endblock %}

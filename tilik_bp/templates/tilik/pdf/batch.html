@@ -1,0 +1,46 @@
+{% from "tilik/pdf/_header.html" import pdf_base_styles, pdf_header %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <title>Rekap Kelengkapan Batch {{ bulan }}</title>
+    <style>{{ pdf_base_styles('landscape') }}</style>
+</head>
+<body>
+{{ pdf_header('REKAP KELENGKAPAN BATCH DOKUMEN SPKRT 2027', 'Bulan: ' ~ bulan ~ (' | Kecamatan: ' ~ kecamatan if kecamatan else ' | Semua Kecamatan'), logo_data_uri, generated_at, viewer) }}
+
+<table class="data-table">
+    <thead>
+        <tr>
+            <th style="width: 4%;">No</th>
+            <th style="width: 10%;">Kode NKS</th>
+            <th style="width: 18%;">Kecamatan</th>
+            <th style="width: 10%;">Pengolahan</th>
+            <th style="width: 10%;">Di PML</th>
+            <th style="width: 16%;">Status Batch</th>
+            <th style="width: 14%;">Pemeriksa</th>
+            <th style="width: 18%;">Catatan</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% if batches %}
+            {% for n in batches %}
+            {% set b = n.batch_record %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td><strong>{{ n.kode_nks }}</strong></td>
+                <td>{{ n.kecamatan }}</td>
+                <td>{{ n.batch_in_pengolahan }} / {{ n.batch_total_active }}</td>
+                <td>{{ n.batch_in_pml }}</td>
+                <td>{{ b.status_label() if b else 'Belum Diisi' }}</td>
+                <td>{{ b.checker.name if b and b.checker else '-' }}</td>
+                <td>{{ b.catatan if b and b.catatan else '-' }}</td>
+            </tr>
+            {% endfor %}
+        {% else %}
+            <tr><td colspan="8" style="text-align: center;">Tidak ada data NKS batch.</td></tr>
+        {% endif %}
+    </tbody>
+</table>
+</body>
+</html>

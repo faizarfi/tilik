@@ -1,0 +1,38 @@
+{% extends "tilik/layouts/app.html" %}
+{% from "tilik/components/macros.html" import badge %}
+
+{% block title %}Dashboard PML{% endblock %}
+{% block page_title %}Dashboard PML{% endblock %}
+{% block page_subtitle %}Daftar NKS binaan, konfirmasi pemeriksaan, kelengkapan batch, dan laporan perjalanan dinas{% endblock %}
+
+{% block content %}
+<div class="tilik-card mb-5 p-5">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-bold text-[#FBBF24]">Penugasan NKS Aktif Saya</h2>
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ url_for('tilik.laporan_posisi') }}" class="tilik-btn-primary text-xs">Laporan Posisi</a>
+            <a href="{{ url_for('tilik.batch_index') }}" class="tilik-btn-gold text-xs">Kelengkapan Batch</a>
+            <a href="{{ url_for('tilik.resume_index') }}" class="tilik-btn-secondary text-xs">Resume Masalah</a>
+            <a href="{{ url_for('tilik.kegiatan_create') }}" class="tilik-btn-secondary text-xs">Buat Laporan Perjalanan</a>
+        </div>
+    </div>
+    {% if my_assignments %}
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {% for assign in my_assignments %}
+        <a href="{{ url_for('tilik.nks_show', nks_id=assign.nks_id) }}"
+           class="flex items-center justify-between rounded-xl border border-[#3B3228] bg-[#12100E] p-3.5 transition hover:border-[#CA8A04] hover:bg-[#211E1A]">
+            <div>
+                <p class="text-sm font-bold text-[#F5F5F4]">NKS {{ assign.nks.kode_nks if assign.nks else assign.nks_id }}</p>
+                <p class="text-xs text-[#B8B0A4]">{{ assign.nks.kecamatan if assign.nks else '' }}</p>
+            </div>
+            {{ badge('primary' if assign.assignment_role == 'pml_operator' else 'navy', assign.role_label()) }}
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-xs text-[#B8B0A4]">Belum ada penugasan NKS aktif untuk akun Anda.</p>
+    {% endif %}
+</div>
+
+{% include "tilik/dashboard/_shared.html" %}
+{% endblock %}

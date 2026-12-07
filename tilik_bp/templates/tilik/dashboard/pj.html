@@ -1,0 +1,46 @@
+{% extends "tilik/layouts/app.html" %}
+{% from "tilik/components/macros.html" import stat_card %}
+
+{% block title %}Dashboard PJ SPKRT{% endblock %}
+{% block page_title %}Dashboard PJ SPKRT{% endblock %}
+{% block page_subtitle %}Validasi konsultasi teknis forum, buku pegangan lapangan, dan pengawasan posisi dokumen{% endblock %}
+
+{% block content %}
+<div class="mb-5 grid gap-4 sm:grid-cols-3">
+    {{ stat_card('Menunggu Validasi PJ', pending_validation_count, 'Jawaban perlu keputusan PJ', 'warning', 'shield-check') }}
+    {{ stat_card('Menunggu Jawaban', unanswered_count, 'Pertanyaan belum dijawab', 'danger', 'message-square-text') }}
+    {{ stat_card('Masuk Buku Pegangan', validated_count, 'Tervalidasi sebagai rujukan resmi', 'success', 'book-open') }}
+</div>
+
+{% if pending_validation_questions %}
+<div class="tilik-card mb-5 overflow-hidden">
+    <div class="flex items-center justify-between border-b border-[#B45309]/80 bg-[#2A2112] px-4 py-3">
+        <h2 class="text-xs font-bold uppercase tracking-wide text-[#FDE68A]">Antrean Validasi Jawaban Forum</h2>
+        <a href="{{ url_for('tilik.forum_validation_index') }}" class="text-xs font-semibold text-[#FBBF24] hover:underline">
+            Buka Semua Antrean
+        </a>
+    </div>
+    <div class="divide-y divide-[#2E271F] bg-[#181614]">
+        {% for q in pending_validation_questions %}
+        <div class="flex flex-col justify-between gap-2 px-4 py-3 transition hover:bg-[#211E1A] sm:flex-row sm:items-center">
+            <div class="min-w-0">
+                <a href="{{ url_for('tilik.forum_show', question_id=q.id) }}" class="block truncate text-sm font-bold text-[#F5F5F4] hover:text-[#FBBF24]">
+                    {{ q.judul }}
+                </a>
+                <p class="mt-0.5 text-xs text-[#B8B0A4]">
+                    {{ q.user.name if q.user else '-' }}
+                    {% if q.nks %} | NKS {{ q.nks.kode_nks }}{% endif %}
+                    | {{ q.created_at | id_dt('short') }}
+                </p>
+            </div>
+            <a href="{{ url_for('tilik.forum_show', question_id=q.id) }}" class="tilik-btn-primary shrink-0 text-xs">
+                Periksa &amp; Validasi
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% include "tilik/dashboard/_shared.html" %}
+{% endblock %}

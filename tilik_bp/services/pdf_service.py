@@ -1,0 +1,379 @@
+from __future__ import annotations
+
+import base64
+import io
+import re
+import secrets
+from pathlib import Path
+from typing import Any
+
+from flask import current_app, render_template
+from PIL import Image, ImageOps
+from werkzeug.datastructures import FileStorage
+from xhtml2pdf import pisa
+
+from ..config import PACKAGE_DIR, now_wib, resolve_storage_dir
+from ..models import FieldReport, IncidentReport, User
+
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+class PdfReportService:
+    @staticmethod
+    def storage_root() -> Path:
+        root = resolve_storage_dir(current_app.config)
+        root.mkdir(parents=True, exist_ok=True)
+        return root
+
+    @classmethod
+    def resolve_private_file(cls, rel_path: str | None) -> Path | None:
+        if not rel_path:
+            return None
+        root = cls.storage_root()
+        candidate = (root / rel_path.lstrip("/")).resolve()
+        try:
+            candidate.relative_to(root)
+        except ValueError:
+            return None
+        return candidate if candidate.is_file() else None
+
+    @classmethod
+    def delete_private_file(cls, rel_path: str | None) -> None:
+        target = cls.resolve_private_file(rel_path)
+        if target and target.is_file():
+            target.unlink(missing_ok=True)
+
+    @staticmethod
+    def _encode_jpeg_bounded(
+        img: Image.Image,
+        *,
+        max_dim: int = 1280,
+        max_bytes: int = 100 * 1024,
+    ) -> bytes:
+        base_dims = [dim for dim in (max_dim, 1024, 800, 640, 480, 360) if dim <= max_dim]
+        if not base_dims:
+            base_dims = [max_dim]
+
+        best_fallback: bytes | None = None
+        for dim in base_dims:
+            work = img.copy()
+            if max(work.size) > dim:
+                work.thumbnail((dim, dim), Image.Resampling.LANCZOS)
+
+            buf_hi = io.BytesIO()
+            work.save(buf_hi, format="JPEG", quality=92, optimize=True)
+            hi_bytes = buf_hi.getvalue()
+            if len(hi_bytes) <= max_bytes:
+                return hi_bytes
+
+            lo_q, hi_q = 28, 91
+            best_under: bytes | None = None
+            while lo_q <= hi_q:
+                mid_q = (lo_q + hi_q) // 2
+                buf = io.BytesIO()
+                work.save(buf, format="JPEG", quality=mid_q, optimize=True)
+                candidate = buf.getvalue()
+                if len(candidate) <= max_bytes:
+                    best_under = candidate
+                    lo_q = mid_q + 1
+                else:
+                    hi_q = mid_q - 1
+
+            if best_under is not None:
+                return best_under
+
+            buf_low = io.BytesIO()
+            work.save(buf_low, format="JPEG", quality=24, optimize=True)
+            best_fallback = buf_low.getvalue()
+            if len(best_fallback) <= max_bytes:
+                return best_fallback
+
+        return best_fallback or hi_bytes
+
+    @classmethod
+    def sanitize_raster_bytes(
+        cls,
+        raw: bytes,
+        target_format: str = "jpeg",
+        max_dim: int = 1400,
+        max_kb: int | None = None,
+    ) -> tuple[bytes, str, str]:
+        """Re-encode image through Pillow to cap dimensions/size and strip camera EXIF metadata."""
+        img = Image.open(io.BytesIO(raw))
+        img = ImageOps.exif_transpose(img)
+
+        width, height = img.size
+        if width > max_dim or height > max_dim:
+            img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+
+        buf = io.BytesIO()
+        if target_format == "png":
+            if img.mode not in ("RGBA", "LA", "P"):
+                img = img.convert("RGBA")
+            img.save(buf, format="PNG", optimize=True)
+            return buf.getvalue(), "png", "image/png"
+
+        if img.mode in ("RGBA", "LA", "P"):
+            background = Image.new("RGB", img.size, (255, 255, 255))
+            if img.mode == "P":
+                img = img.convert("RGBA")
+            background.paste(img, mask=img.split()[-1] if "A" in img.getbands() else None)
+            img = background
+        elif img.mode != "RGB":
+            img = img.convert("RGB")
+
+        if max_kb is not None and max_kb > 0:
+            jpeg_bytes = cls._encode_jpeg_bounded(
+                img,
+                max_dim=max_dim,
+                max_bytes=max_kb * 1024,
+            )
+            return jpeg_bytes, "jpg", "image/jpeg"
+
+        img.save(buf, format="JPEG", quality=85, optimize=True)
+        return buf.getvalue(), "jpg", "image/jpeg"
+
+    @classmethod
+    def store_sanitized_photo(
+        cls,
+        photo: FileStorage,
+        directory: str,
+        old_path: str | None = None,
+    ) -> str:
+        raw = photo.read()
+        photo.stream.seek(0)
+        if not raw:
+            raise ValueError("File foto kosong atau gagal dibaca.")
+
+        clean_bytes, ext, _ = cls.sanitize_raster_bytes(
+            raw, target_format="jpeg", max_dim=1280, max_kb=100
+        )
+        rel_dir = directory.strip("/")
+        filename = f"{now_wib().strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(5)}.{ext}"
+        rel_path = f"{rel_dir}/{filename}"
+
+        dest = cls.storage_root() / rel_path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(clean_bytes)
+
+        if old_path:
+            cls.delete_private_file(old_path)
+
+        return rel_path
+
+    @classmethod
+    def store_sanitized_signature(
+        cls,
+        source: FileStorage | str | None,
+        directory: str,
+        old_path: str | None = None,
+    ) -> str | None:
+        raw: bytes | None = None
+        if isinstance(source, FileStorage):
+            raw = source.read()
+            source.stream.seek(0)
+        elif isinstance(source, str) and source.startswith("data:image/"):
+            match = re.match(r"^data:image/(?:png|jpeg|jpg|webp);base64,(.+)$", source, re.DOTALL)
+            if match:
+                try:
+                    raw = base64.b64decode(match.group(1), validate=True)
+                except ValueError:
+                    raw = None
+
+        if not raw:
+            return None
+
+        clean_bytes, ext, _ = cls.sanitize_raster_bytes(raw, target_format="png", max_dim=900)
+        rel_dir = directory.strip("/")
+        filename = f"{now_wib().strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(5)}.{ext}"
+        rel_path = f"{rel_dir}/{filename}"
+
+        dest = cls.storage_root() / rel_path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(clean_bytes)
+
+        if old_path:
+            cls.delete_private_file(old_path)
+
+        return rel_path
+
+    @staticmethod
+    def fit_image_box(raw_bytes: bytes, max_w: int, max_h: int) -> tuple[int, int]:
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            w, h = img.size
+        if w <= 0 or h <= 0:
+            return max_w, max_h
+        scale = min(max_w / w, max_h / h, 1.0)
+        return max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+
+    @classmethod
+    def private_image_as_data_uri(cls, rel_path: str | None) -> str | None:
+        target = cls.resolve_private_file(rel_path)
+        if not target:
+            return None
+        data = target.read_bytes()
+        if not data:
+            return None
+        ext = target.suffix.lower()
+        mime = "image/png" if ext == ".png" else ("image/webp" if ext == ".webp" else "image/jpeg")
+        return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+
+    @classmethod
+    def private_image_pdf_meta(
+        cls, rel_path: str | None, *, max_w: int, max_h: int
+    ) -> dict[str, Any] | None:
+        target = cls.resolve_private_file(rel_path)
+        if not target:
+            return None
+        data = target.read_bytes()
+        if not data:
+            return None
+        ext = target.suffix.lower()
+        if ext == ".webp":
+            data, _, mime = cls.sanitize_raster_bytes(data, target_format="png", max_dim=1200)
+        else:
+            mime = "image/png" if ext == ".png" else "image/jpeg"
+        w, h = cls.fit_image_box(data, max_w, max_h)
+        return {
+            "uri": f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}",
+            "w": w,
+            "h": h,
+        }
+
+    @staticmethod
+    def logo_data_uri() -> str | None:
+        logo_path = PACKAGE_DIR / "static" / "images" / "tilik-logo-mark.png"
+        if not logo_path.is_file():
+            return None
+        data = logo_path.read_bytes()
+        return f"data:image/png;base64,{base64.b64encode(data).decode('ascii')}"
+
+    @staticmethod
+    def render_html_to_pdf_bytes(html: str) -> bytes:
+        pdf_out = io.BytesIO()
+        status = pisa.CreatePDF(io.BytesIO(html.encode("utf-8")), dest=pdf_out, encoding="utf-8")
+        if status.err:
+            raise RuntimeError("Gagal merender dokumen PDF.")
+        return pdf_out.getvalue()
+
+    @classmethod
+    def convert_photo_to_pdf(
+        cls,
+        *,
+        photo: FileStorage,
+        meta: dict[str, str],
+        directory: str,
+        old_path: str | None = None,
+    ) -> str:
+        raw = photo.read()
+        photo.stream.seek(0)
+        if not raw:
+            raise ValueError("File foto bukti gagal dibaca.")
+
+        clean_bytes, _, out_mime = cls.sanitize_raster_bytes(
+            raw, target_format="jpeg", max_dim=1280, max_kb=100
+        )
+        image_data_uri = f"data:{out_mime};base64,{base64.b64encode(clean_bytes).decode('ascii')}"
+        img_w, img_h = cls.fit_image_box(clean_bytes, 460, 500)
+
+        html = render_template(
+            "tilik/pdf/photo_proof.html",
+            logo_data_uri=cls.logo_data_uri(),
+            image_data_uri=image_data_uri,
+            image_w=img_w,
+            image_h=img_h,
+            meta=meta,
+            generated_at=now_wib(),
+        )
+        pdf_bytes = cls.render_html_to_pdf_bytes(html)
+
+        rel_dir = directory.strip("/")
+        filename = f"{now_wib().strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(5)}.pdf"
+        rel_path = f"{rel_dir}/{filename}"
+
+        dest = cls.storage_root() / rel_path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(pdf_bytes)
+
+        if old_path:
+            cls.delete_private_file(old_path)
+
+        return rel_path
+
+    @classmethod
+    def render_monitoring_pdf(cls, viewer: User, data: dict[str, Any]) -> tuple[bytes, str]:
+        now = now_wib()
+        html = render_template(
+            "tilik/pdf/monitoring.html",
+            logo_data_uri=cls.logo_data_uri(),
+            viewer=viewer,
+            generated_at=now,
+            **data,
+        )
+        filename = f"laporan-monitoring-spkrt-{now.strftime('%Y%m%d-%H%M')}.pdf"
+        return cls.render_html_to_pdf_bytes(html), filename
+
+    @classmethod
+    def render_batch_pdf(
+        cls, viewer: User, bulan: str, kecamatan: str | None, batches: list[Any]
+    ) -> tuple[bytes, str]:
+        now = now_wib()
+        html = render_template(
+            "tilik/pdf/batch.html",
+            logo_data_uri=cls.logo_data_uri(),
+            viewer=viewer,
+            bulan=bulan,
+            kecamatan=kecamatan,
+            batches=batches,
+            generated_at=now,
+        )
+        filename = f"rekap-batch-{bulan}-{now.strftime('%Y%m%d-%H%M')}.pdf"
+        return cls.render_html_to_pdf_bytes(html), filename
+
+    @classmethod
+    def render_history_pdf(
+        cls, viewer: User, logs: list[Any], filters: dict[str, Any]
+    ) -> tuple[bytes, str]:
+        now = now_wib()
+        html = render_template(
+            "tilik/pdf/history.html",
+            logo_data_uri=cls.logo_data_uri(),
+            viewer=viewer,
+            logs=logs,
+            filters=filters,
+            generated_at=now,
+        )
+        filename = f"riwayat-posisi-spkrt-{now.strftime('%Y%m%d-%H%M')}.pdf"
+        return cls.render_html_to_pdf_bytes(html), filename
+
+    @classmethod
+    def render_incident_pdf(cls, incident: IncidentReport) -> tuple[bytes, str]:
+        now = now_wib()
+        html = render_template(
+            "tilik/pdf/incident.html",
+            logo_data_uri=cls.logo_data_uri(),
+            incident=incident,
+            generated_at=now,
+        )
+        filename = f"laporan-insiden-{incident.id}-{now.strftime('%Y%m%d')}.pdf"
+        return cls.render_html_to_pdf_bytes(html), filename
+
+    @classmethod
+    def render_field_report_pdf(cls, report: FieldReport) -> tuple[bytes, str]:
+        now = now_wib()
+        sig_pdf = cls.private_image_pdf_meta(report.signature_path, max_w=130, max_h=44)
+        foto1_pdf = cls.private_image_pdf_meta(report.foto_1_path, max_w=220, max_h=136)
+        foto2_pdf = cls.private_image_pdf_meta(report.foto_2_path, max_w=220, max_h=136)
+        html = render_template(
+            "tilik/pdf/field_report.html",
+            logo_data_uri=cls.logo_data_uri(),
+            report=report,
+            signature_pdf=sig_pdf,
+            foto1_pdf=foto1_pdf,
+            foto2_pdf=foto2_pdf,
+            permasalahan_options=FieldReport.PERMASALAHAN_OPTIONS,
+            generated_at=now,
+        )
+        date_part = report.tanggal_kunjungan.strftime("%Y%m%d") if report.tanggal_kunjungan else now.strftime("%Y%m%d")
+        filename = f"laporan-pendataan-spkrt-{report.id}-{date_part}.pdf"
+        return cls.render_html_to_pdf_bytes(html), filename

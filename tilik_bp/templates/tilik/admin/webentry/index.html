@@ -1,0 +1,49 @@
+{% extends "tilik/layouts/app.html" %}
+{% from "tilik/components/macros.html" import stat_card %}
+
+{% block title %}Impor Webentry | Admin{% endblock %}
+{% block page_title %}Sinkronisasi CSV Ekspor Webentry{% endblock %}
+{% block page_subtitle %}Unggah hasil ekspor status Clean, Warning, dan Error dari aplikasi Webentry SPKRT 2027{% endblock %}
+
+{% block content %}
+<div class="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    {{ stat_card('Tersinkronisasi', synced_total, 'Terakhir: ' ~ (last_sync | id_dt('short') if last_sync else 'Belum ada'), 'navy', 'file-spreadsheet') }}
+    {{ stat_card('Status Clean', clean_total, 'Lolos validasi entri', 'success', 'check-circle-2') }}
+    {{ stat_card('Status Error', error_total, 'Membutuhkan perbaikan', 'danger', 'alert-triangle') }}
+    {{ stat_card('Warning Belum Konfirmasi', unconfirmed_warnings, 'Menunggu tindak lanjut PML/Op', 'warning', 'clock') }}
+</div>
+
+<div class="mx-auto max-w-2xl">
+    <div class="tilik-card p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E271F] pb-3">
+            <div>
+                <h2 class="text-sm font-bold text-[#FBBF24]">Unggah File CSV Webentry</h2>
+                <p class="text-xs text-[#B8B0A4]">Kolom wajib: kode_nks, bulan, no_urut_sampel, status_webentry, warning_count, error_since.</p>
+            </div>
+            <a href="{{ url_for('tilik.admin_webentry_template') }}" class="tilik-btn-secondary text-xs">
+                Unduh Contoh CSV
+            </a>
+        </div>
+
+        <form method="post" action="{{ url_for('tilik.admin_webentry_index') }}" enctype="multipart/form-data" class="mt-4 space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div>
+                <label for="we-csv" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Pilih File CSV / TXT (maks 2 MB)</label>
+                <input id="we-csv" name="csv_file" type="file" accept=".csv,.txt" required class="tilik-input w-full py-2 text-xs">
+            </div>
+
+            <div class="rounded-xl border border-[#3B3228] bg-[#12100E] p-3 text-xs text-[#D6D3D1]">
+                Posisi dokumen serta <code>last_position_at</code> dipertahankan saat sinkronisasi Webentry berlangsung, sementara sampel dengan status error/warning baru akan memicu peringatan pada resume masalah.
+            </div>
+
+            <div class="flex justify-end">
+                <button type="submit" class="tilik-btn-primary text-xs">
+                    <i data-lucide="upload" class="h-4 w-4" aria-hidden="true"></i>
+                    <span>Impor &amp; Sinkronkan</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

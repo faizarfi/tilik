@@ -1,0 +1,65 @@
+{% from "tilik/pdf/_header.html" import pdf_base_styles, pdf_header %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <title>Laporan Insiden #{{ incident.id }}</title>
+    <style>{{ pdf_base_styles('portrait') }}</style>
+</head>
+<body>
+{{ pdf_header('BERITA ACARA LAPORAN INSIDEN SPKRT 2027', 'Dokumen Resmi Pencatatan Insiden Operasional / Keamanan Data', logo_data_uri, generated_at, incident.reporter) }}
+
+<div class="section-title">1. Identitas Laporan Insiden #{{ incident.id }}</div>
+<table class="kv-table">
+    <tr>
+        <td class="kv-label">Jenis Insiden</td>
+        <td><strong>{{ incident.jenis_label() }}</strong></td>
+    </tr>
+    <tr>
+        <td class="kv-label">Status Penanganan</td>
+        <td><strong>{{ incident.status_label() }}</strong></td>
+    </tr>
+    <tr>
+        <td class="kv-label">Pelapor</td>
+        <td>{{ incident.reporter.name if incident.reporter else '-' }} ({{ incident.reporter.role_label() if incident.reporter else '' }})</td>
+    </tr>
+    <tr>
+        <td class="kv-label">Waktu Kejadian / Lapor</td>
+        <td>{{ incident.occurred_at | id_dt('full') }}</td>
+    </tr>
+    <tr>
+        <td class="kv-label">Wilayah / NKS</td>
+        <td>
+            {% if incident.nks %}
+            NKS {{ incident.nks.kode_nks }} - Kecamatan {{ incident.nks.kecamatan }}
+            {% else %}
+            Umum / Lintas NKS
+            {% endif %}
+        </td>
+    </tr>
+</table>
+
+<div class="section-title">2. Kronologi & Uraian Kejadian</div>
+<table class="kv-table">
+    <tr>
+        <td style="padding: 10px; line-height: 1.6;">{{ incident.uraian }}</td>
+    </tr>
+</table>
+
+<div class="section-title">3. Tindak Lanjut & Penanganan</div>
+<table class="kv-table">
+    <tr>
+        <td class="kv-label">Petugas Penangan</td>
+        <td>{{ incident.handler.name if incident.handler else 'Belum ditangani' }}</td>
+    </tr>
+    <tr>
+        <td class="kv-label">Waktu Penanganan</td>
+        <td>{{ incident.handled_at | id_dt('full') if incident.handled_at else '-' }}</td>
+    </tr>
+    <tr>
+        <td class="kv-label">Catatan Penanganan</td>
+        <td>{{ incident.catatan_penanganan or '-' }}</td>
+    </tr>
+</table>
+</body>
+</html>

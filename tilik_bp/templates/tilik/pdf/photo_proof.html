@@ -1,0 +1,35 @@
+{% from "tilik/pdf/_header.html" import pdf_base_styles, pdf_header %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <title>{{ meta.get('judul', 'Lampiran Bukti Foto') }}</title>
+    <style>{{ pdf_base_styles('portrait') }}</style>
+</head>
+<body>
+{{ pdf_header(meta.get('judul', 'LAMPIRAN BUKTI FOTO'), 'Dokumen Non-Responden Terkonversi ke PDF - TILIK-SPKRT 2027', logo_data_uri, generated_at) }}
+
+<table class="kv-table" style="margin-bottom: 12px;">
+    <tr>
+        <td class="kv-label">Jenis / Status</td>
+        <td><strong>{{ meta.get('jenis', '-') }}</strong></td>
+    </tr>
+    <tr>
+        <td class="kv-label">Wilayah / NKS</td>
+        <td>{{ meta.get('nks', '-') }}</td>
+    </tr>
+    <tr>
+        <td class="kv-label">Diunggah Oleh</td>
+        <td>{{ meta.get('petugas', '-') }}</td>
+    </tr>
+    <tr>
+        <td class="kv-label">Keterangan</td>
+        <td>{{ meta.get('keterangan', '-') }}</td>
+    </tr>
+</table>
+
+<div style="border: 1px dashed #9E9484; padding: 10px; text-align: center; background-color: #FAF8F4;">
+    <img src="{{ image_data_uri }}"{% if image_w and image_h %} width="{{ image_w }}" height="{{ image_h }}"{% endif %} style="max-width: 460px; max-height: 500px;">
+</div>
+</body>
+</html>

@@ -1,0 +1,43 @@
+{% extends "tilik/layouts/app.html" %}
+
+{% block title %}Penggantian Sampel FPPS | Admin{% endblock %}
+{% block page_title %}Penggantian Sampel Nonaktif (FPPS){% endblock %}
+{% block page_subtitle %}NKS {{ sampel.nks.kode_nks if sampel.nks else sampel.nks_id }} - {{ sampel.bulan }} - #{{ sampel.no_urut_sampel }}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-lg">
+    <div class="mb-4">
+        <a href="{{ url_for('tilik.admin_sampel_index') }}" class="tilik-btn-secondary text-xs">&larr; Kembali ke Kelola Sampel</a>
+    </div>
+
+    <div class="tilik-card p-6">
+        <div class="mb-4 rounded-xl border border-[#B45309]/80 bg-[#2A2112] p-3.5 text-xs text-[#FDE68A]">
+            <strong>Perhatian:</strong> Sampel <strong>#{{ sampel.no_urut_sampel }}</strong> akan dinonaktifkan permanen dan digantikan oleh sampel pengganti baru pada NKS {{ sampel.nks.kode_nks if sampel.nks else sampel.nks_id }} ({{ sampel.bulan }}).
+        </div>
+
+        <form method="post" action="{{ url_for('tilik.admin_sampel_fpps', sampel_id=sampel.id) }}" class="space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div>
+                <label for="fpps-no" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Nomor Urut Sampel Pengganti</label>
+                <input id="fpps-no" name="no_urut_baru" type="text" required maxlength="10"
+                       value="{{ old('no_urut_baru', '') }}"
+                       placeholder="Misal: 011 (otomatis 3 digit)"
+                       class="tilik-input w-full text-xs">
+            </div>
+
+            <div>
+                <label for="fpps-reason" class="mb-1 block text-xs font-semibold text-[#D6D3D1]">Alasan Penggantian (FPPS)</label>
+                <textarea id="fpps-reason" name="fpps_reason" rows="3" required minlength="5" maxlength="200"
+                          placeholder="Contoh: Rumah tangga pindah keluar blok sensus / menolak didata sesuai berita acara FPPS"
+                          class="tilik-input w-full py-2 text-xs">{{ old('fpps_reason', '') }}</textarea>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <a href="{{ url_for('tilik.admin_sampel_index') }}" class="tilik-btn-secondary text-xs">Batal</a>
+                <button type="submit" class="tilik-btn-primary text-xs">Proses Penggantian FPPS</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

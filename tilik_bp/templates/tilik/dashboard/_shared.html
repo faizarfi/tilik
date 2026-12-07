@@ -1,0 +1,377 @@
+{% from "tilik/components/macros.html" import badge, stat_card, pagination %}
+
+<section aria-labelledby="heading-posisi-dokumen" class="space-y-5">
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h2 id="heading-posisi-dokumen" class="text-base font-bold text-[#FBBF24]">Ringkasan Posisi Dokumen SPKRT</h2>
+            <p class="text-xs text-[#D6D3D1]">
+                Total dokumen terpantau: <span class="font-semibold text-[#F5F5F4]">{{ summary.total }}</span>
+                {% if summary.stalled_count > 0 %}
+                | <span class="font-semibold text-[#FCA5A5]">{{ summary.stalled_count }} dokumen diam lebih dari 3 hari</span>
+                {% endif %}
+            </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            {% if filters.get('status_diam') == 'tertahan' %}
+            <a href="{{ url_with_query(status_diam=None, page=None) }}#daftar-sampel" class="tilik-btn-secondary text-xs">
+                Tampilkan Semua Status
+            </a>
+            {% elif summary.stalled_count > 0 %}
+            <a href="{{ url_with_query(status_diam='tertahan', page=None) }}#daftar-sampel" class="tilik-btn-primary text-xs">
+                Lihat Dokumen Tertahan ({{ summary.stalled_count }})
+            </a>
+            {% endif %}
+            {% if tilik_user.has_role(['admin', 'pml', 'operator', 'ppl']) %}
+            <a href="{{ url_for('tilik.laporan_posisi') }}" class="tilik-btn-gold text-xs">
+                Laporkan Pergerakan
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {% set p_resp = summary.positions.get('responden', {'count': 0, 'percent': 0}) %}
+        {% set p_ppl = summary.positions.get('ppl', {'count': 0, 'percent': 0}) %}
+        {% set p_pml = summary.positions.get('pml', {'count': 0, 'percent': 0}) %}
+        {% set p_peng = summary.positions.get('pengolahan', {'count': 0, 'percent': 0}) %}
+
+        {{ stat_card('DI RESPONDEN', p_resp.count, tone='slate', percent=p_resp.percent, href=(url_with_query(posisi=(None if filters.get('posisi') == 'responden' else 'responden'), page=None) ~ '#daftar-sampel')) }}
+        {{ stat_card('DI PPL', p_ppl.count, tone='amber', percent=p_ppl.percent, href=(url_with_query(posisi=(None if filters.get('posisi') == 'ppl' else 'ppl'), page=None) ~ '#daftar-sampel')) }}
+        {{ stat_card('DI PML', p_pml.count, tone='blue', percent=p_pml.percent, href=(url_with_query(posisi=(None if filters.get('posisi') == 'pml' else 'pml'), page=None) ~ '#daftar-sampel')) }}
+        {{ stat_card('DI PENGOLAHAN', p_peng.count, tone='teal', percent=p_peng.percent, href=(url_with_query(posisi=(None if filters.get('posisi') == 'pengolahan' else 'pengolahan'), page=None) ~ '#daftar-sampel')) }}
+    </div>
+
+    <div class="tilik-card p-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-[#FBBF24]">Bilah Proporsi Sebaran Posisi Dokumen ({{ summary.total }} Sampel Aktif)</span>
+            <span class="text-[#B8B0A4]">Merah = tertahan &gt; 3 hari tidak berpindah posisi</span>
+        </div>
+        <div class="flex h-3 w-full overflow-hidden rounded-full border border-[#2E271F] bg-[#12100E]">
+            {% if p_resp.percent > 0 %}<div class="h-full bg-[#A8A29E]" style="width: {{ p_resp.percent }}%" title="Di Responden: {{ p_resp.count }} ({{ p_resp.percent }}%)"></div>{% endif %}
+            {% if p_ppl.percent > 0 %}<div class="h-full bg-[#F59E0B]" style="width: {{ p_ppl.percent }}%" title="Di PPL: {{ p_ppl.count }} ({{ p_ppl.percent }}%)"></div>{% endif %}
+            {% if p_pml.percent > 0 %}<div class="h-full bg-[#C2410C]" style="width: {{ p_pml.percent }}%" title="Di PML: {{ p_pml.count }} ({{ p_pml.percent }}%)"></div>{% endif %}
+            {% if p_peng.percent > 0 %}<div class="h-full bg-emerald-600" style="width: {{ p_peng.percent }}%" title="Di Pengolahan: {{ p_peng.count }} ({{ p_peng.percent }}%)"></div>{% endif %}
+        </div>
+        <div class="flex flex-wrap gap-3 text-[11px] text-[#D6D3D1]">
+            <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#A8A29E]"></span>Responden {{ p_resp.percent }}%</span>
+            <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#F59E0B]"></span>PPL {{ p_ppl.percent }}%</span>
+            <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#C2410C]"></span>PML {{ p_pml.percent }}%</span>
+            <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-emerald-600"></span>Pengolahan {{ p_peng.percent }}%</span>
+        </div>
+    </div>
+
+    <search>
+        <form method="get" action="{{ url_for(request.endpoint) }}" class="tilik-card p-5">
+            {% for key in ('jenis', 'posisi', 'status_diam', 'pemegang', 'search', 'sort', 'dir', 'per_page') %}
+                {% if filters.get(key) %}<input type="hidden" name="{{ key }}" value="{{ filters.get(key) }}">{% endif %}
+            {% endfor %}
+            <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                    <label for="dash-nks" class="block text-xs font-semibold text-[#D6D3D1]">Kode NKS</label>
+                    <select id="dash-nks" name="nks_id" class="tilik-input mt-1 text-base sm:text-sm">
+                        <option value="">Semua NKS</option>
+                        {% for n in filter_options.nks %}
+                        <option value="{{ n.id }}" {{ 'selected' if filters.get('nks_id')|string == n.id|string else '' }}>{{ n.kode_nks }} ({{ n.kecamatan }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="dash-kecamatan" class="block text-xs font-semibold text-[#D6D3D1]">Kecamatan</label>
+                    <select id="dash-kecamatan" name="kecamatan" class="tilik-input mt-1 text-base sm:text-sm">
+                        <option value="">Semua Kecamatan</option>
+                        {% for kec in filter_options.kecamatans %}
+                        <option value="{{ kec }}" {{ 'selected' if filters.get('kecamatan') == kec else '' }}>{{ kec }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="dash-bulan" class="block text-xs font-semibold text-[#D6D3D1]">Bulan</label>
+                    <select id="dash-bulan" name="bulan" class="tilik-input mt-1 text-base sm:text-sm">
+                        <option value="">Semua Bulan</option>
+                        {% for bln in filter_options.bulans %}
+                        <option value="{{ bln }}" {{ 'selected' if filters.get('bulan') == bln else '' }}>{{ bln }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="flex flex-wrap items-end gap-2">
+                    <button type="submit" class="tilik-btn-gold">
+                        <i data-lucide="search" class="h-4 w-4" aria-hidden="true"></i>
+                        <span>Terapkan Cakupan</span>
+                    </button>
+                    <a href="{{ url_for(request.endpoint) }}" class="tilik-btn-secondary">Atur Ulang</a>
+                </div>
+            </div>
+        </form>
+    </search>
+
+    {% if summary.kecamatan_chart %}
+    <div class="tilik-card p-5">
+        <div class="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <h3 class="text-sm font-bold text-[#FBBF24]">Sebaran Posisi Dokumen per Kecamatan</h3>
+            <span class="text-xs text-[#B8B0A4]">Berdasarkan filter NKS, Kecamatan, dan Bulan aktif</span>
+        </div>
+        <div class="h-64 w-full">
+            <canvas id="kecamatanChart"
+                    aria-label="Grafik sebaran posisi dokumen per kecamatan"
+                    data-chart='{{ summary.kecamatan_chart | tojson }}'></canvas>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if selected_nks %}
+    {% set entry_assign = selected_nks.entry_assignment() %}
+    {% set pml_assign = selected_nks.supervising_pml_assignment() %}
+    <div class="tilik-card px-4 py-3 text-xs text-[#E7E5E4]">
+        <span class="font-bold text-[#FBBF24]">NKS {{ selected_nks.kode_nks }}</span>
+        <span class="mx-1 text-[#756752]">|</span>
+        <span>{{ selected_nks.kecamatan }}</span>
+        <span class="mx-1 text-[#756752]">|</span>
+        <span>{{ selected_nks.ppl_kode or 'PPL' }} / {{ pml_assign.user.kode_petugas or pml_assign.user.name if pml_assign and pml_assign.user else 'PML' }}</span>
+        <span class="mx-1 text-[#756752]">|</span>
+        <span>
+            Penanggung jawab entri:
+            <strong class="text-[#F5F5F4]">{{ entry_assign.user.name if entry_assign and entry_assign.user else 'Belum ditetapkan' }}</strong>
+        </span>
+    </div>
+    {% endif %}
+
+    <div id="daftar-sampel" class="space-y-3">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <h3 class="text-sm font-bold text-[#FBBF24]">Daftar Posisi Dokumen Sampel</h3>
+            <span class="text-xs text-[#B8B0A4]">Menampilkan {{ sampels.items | length }} dari {{ sampels.total }} dokumen</span>
+        </div>
+
+        <search>
+            <form method="get" action="{{ url_for(request.endpoint) }}#daftar-sampel" class="tilik-card space-y-3.5 p-4">
+                {% for scope_key in ('nks_id', 'kecamatan', 'bulan') %}
+                    {% if filters.get(scope_key) %}<input type="hidden" name="{{ scope_key }}" value="{{ filters.get(scope_key) }}">{% endif %}
+                {% endfor %}
+
+                <div class="flex flex-wrap items-center gap-2 border-b border-[#2E271F] pb-3">
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#D6D3D1]">
+                        <i data-lucide="sliders-horizontal" class="h-3.5 w-3.5 text-[#FBBF24]" aria-hidden="true"></i>
+                        <span>Pintasan:</span>
+                    </span>
+                    {% set is_all_quick = (not filters.get('status_diam')) and (not filters.get('jenis')) %}
+                    <a href="{{ url_with_query(status_diam=None, jenis=None, page=None) }}#daftar-sampel"
+                       class="inline-flex min-h-[36px] items-center rounded-lg border px-3 text-xs font-semibold transition {{ 'border-[#EA580C] bg-[#C2410C] text-white' if is_all_quick else 'border-[#3B3228] bg-[#12100E] text-[#E7E5E4] hover:border-[#CA8A04]' }}">
+                        Semua
+                    </a>
+                    <a href="{{ url_with_query(status_diam='tertahan', page=None) }}#daftar-sampel"
+                       class="inline-flex min-h-[36px] items-center rounded-lg border px-3 text-xs font-semibold transition {{ 'border-red-700/80 bg-[#2C1111] text-[#FCA5A5]' if filters.get('status_diam') == 'tertahan' else 'border-[#3B3228] bg-[#12100E] text-[#E7E5E4] hover:border-[#CA8A04]' }}">
+                        Diam &gt; 3 Hari
+                    </a>
+                    <a href="{{ url_with_query(jenis='pengganti', page=None) }}#daftar-sampel"
+                       class="inline-flex min-h-[36px] items-center rounded-lg border px-3 text-xs font-semibold transition {{ 'border-[#CA8A04] bg-[#241E11] text-[#FDE68A]' if filters.get('jenis') == 'pengganti' else 'border-[#3B3228] bg-[#12100E] text-[#E7E5E4] hover:border-[#CA8A04]' }}">
+                        Pengganti FPPS
+                    </a>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                    <div>
+                        <label for="dash-search" class="block text-xs font-semibold text-[#D6D3D1]">Cari</label>
+                        <input id="dash-search" name="search" type="text" value="{{ filters.get('search', '') }}" placeholder="No urut / NKS..." class="tilik-input mt-1 text-base sm:text-sm">
+                    </div>
+                    <div>
+                        <label for="dash-posisi" class="block text-xs font-semibold text-[#D6D3D1]">Posisi</label>
+                        <select id="dash-posisi" name="posisi" class="tilik-input mt-1 text-base sm:text-sm">
+                            <option value="">Semua Posisi</option>
+                            {% for pk, pl in Sampel.POSISI_LIST.items() %}
+                            <option value="{{ pk }}" {{ 'selected' if filters.get('posisi') == pk else '' }}>{{ pl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="dash-jenis" class="block text-xs font-semibold text-[#D6D3D1]">Jenis</label>
+                        <select id="dash-jenis" name="jenis" class="tilik-input mt-1 text-base sm:text-sm">
+                            <option value="">Semua Jenis</option>
+                            {% for jk, jl in Sampel.JENIS_LIST.items() %}
+                            <option value="{{ jk }}" {{ 'selected' if filters.get('jenis') == jk else '' }}>{{ jl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="dash-pemegang" class="block text-xs font-semibold text-[#D6D3D1]">Pemegang</label>
+                        <select id="dash-pemegang" name="pemegang" class="tilik-input mt-1 text-base sm:text-sm">
+                            <option value="">Semua Pemegang</option>
+                            {% for pem in filter_options.pemegangs %}
+                            <option value="{{ pem }}" {{ 'selected' if filters.get('pemegang') == pem else '' }}>{{ pem }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="dash-per-page" class="block text-xs font-semibold text-[#D6D3D1]">Baris</label>
+                        <select id="dash-per-page" name="per_page" class="tilik-input mt-1 text-base sm:text-sm">
+                            {% for pp in [15, 25, 50, 100] %}
+                            <option value="{{ pp }}" {{ 'selected' if filters.get('per_page', '15')|string == pp|string else '' }}>{{ pp }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="flex items-end gap-2">
+                        <button type="submit" class="tilik-btn-gold flex-1 text-sm">Filter</button>
+                    </div>
+                </div>
+            </form>
+        </search>
+
+        <div class="hidden md:block overflow-x-auto rounded-2xl border border-[#2E271F] bg-[#181614] shadow-[0_12px_32px_-16px_rgba(0,0,0,0.85)]">
+            <table class="min-w-full divide-y divide-[#2E271F] text-left text-sm text-[#F5F5F4]">
+                {% set cur_sort = filters.get('sort', 'lama') %}
+                {% set cur_dir = filters.get('dir', 'asc') %}
+                <thead class="bg-[#12100E] text-xs font-bold uppercase tracking-wide text-[#FBBF24]">
+                    <tr>
+                        <th class="px-4 py-3">
+                            <a href="{{ url_with_query(sort='nks', dir=('desc' if cur_sort == 'nks' and cur_dir == 'asc' else 'asc'), page=None) }}#daftar-sampel" class="inline-flex items-center gap-1 hover:text-[#FDE68A]">
+                                <span>NKS / Bulan</span>
+                                <i data-lucide="arrow-up-down" class="h-3.5 w-3.5 opacity-75" aria-hidden="true"></i>
+                            </a>
+                        </th>
+                        <th class="px-4 py-3">
+                            <a href="{{ url_with_query(sort='no_urut', dir=('desc' if cur_sort == 'no_urut' and cur_dir == 'asc' else 'asc'), page=None) }}#daftar-sampel" class="inline-flex items-center gap-1 hover:text-[#FDE68A]">
+                                <span>No. Urut</span>
+                                <i data-lucide="arrow-up-down" class="h-3.5 w-3.5 opacity-75" aria-hidden="true"></i>
+                            </a>
+                        </th>
+                        <th class="px-4 py-3">
+                            <a href="{{ url_with_query(sort='jenis', dir=('desc' if cur_sort == 'jenis' and cur_dir == 'asc' else 'asc'), page=None) }}#daftar-sampel" class="inline-flex items-center gap-1 hover:text-[#FDE68A]">
+                                <span>Jenis</span>
+                                <i data-lucide="arrow-up-down" class="h-3.5 w-3.5 opacity-75" aria-hidden="true"></i>
+                            </a>
+                        </th>
+                        <th class="px-4 py-3">
+                            <a href="{{ url_with_query(sort='posisi', dir=('desc' if cur_sort == 'posisi' and cur_dir == 'asc' else 'asc'), page=None) }}#daftar-sampel" class="inline-flex items-center gap-1 hover:text-[#FDE68A]">
+                                <span>Posisi</span>
+                                <i data-lucide="arrow-up-down" class="h-3.5 w-3.5 opacity-75" aria-hidden="true"></i>
+                            </a>
+                        </th>
+                        <th class="px-4 py-3">
+                            <a href="{{ url_with_query(sort='pemegang', dir=('desc' if cur_sort == 'pemegang' and cur_dir == 'asc' else 'asc'), page=None) }}#daftar-sampel" class="inline-flex items-center gap-1 hover:text-[#FDE68A]">
+                                <span>Pemegang</span>
+                                <i data-lucide="arrow-up-down" class="h-3.5 w-3.5 opacity-75" aria-hidden="true"></i>
+                            </a>
+                        </th>
+                        <th class="px-4 py-3">
+                            <a href="{{ url_with_query(sort='lama', dir=('desc' if cur_sort == 'lama' and cur_dir == 'asc' else 'asc'), page=None) }}#daftar-sampel" class="inline-flex items-center gap-1 hover:text-[#FDE68A]">
+                                <span>Lama</span>
+                                <i data-lucide="arrow-up-down" class="h-3.5 w-3.5 opacity-75" aria-hidden="true"></i>
+                            </a>
+                        </th>
+                        <th class="px-4 py-3">Status</th>
+                        <th class="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#2E271F] bg-[#181614]">
+                    {% if sampels.items %}
+                        {% for s in sampels.items %}
+                        {% set stalled = s.is_stalled() %}
+                        {% set days = s.days_at_current_position() %}
+                        <tr class="{{ 'bg-[#2C1111]/40 hover:bg-[#2C1111]/60' if stalled else 'hover:bg-[#211E1A]' }}">
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                <a href="{{ url_for('tilik.nks_show', nks_id=s.nks_id) }}" class="font-semibold text-[#F5F5F4] hover:text-[#FBBF24]">
+                                    {{ s.nks.kode_nks if s.nks else s.nks_id }}
+                                </a>
+                                <span class="block text-xs text-[#B8B0A4]">{{ s.nks.kecamatan if s.nks else '' }} | {{ s.bulan }}</span>
+                            </td>
+                            <td class="px-4 py-3 font-mono text-sm font-semibold text-[#FBBF24]">{{ s.no_urut_sampel }}</td>
+                            <td class="px-4 py-3 text-[#E7E5E4]">{{ s.jenis_label() }}</td>
+                            <td class="px-4 py-3">{{ badge(s.posisi, s.posisi_label()) }}</td>
+                            <td class="px-4 py-3 font-medium text-[#E7E5E4]">{{ s.holder_display() }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap text-[#E7E5E4]">
+                                {{ days }} hari
+                                <span class="block text-[11px] text-[#B8B0A4]">{{ s.last_position_at | id_dt('compact') }}</span>
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                {% if stalled %}
+                                {{ badge('danger', 'Diam > 3 Hari') }}
+                                {% else %}
+                                {{ badge('normal', 'Normal') }}
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-2">
+                                    {% if can_report_position(tilik_user, s) %}
+                                    <a href="{{ url_for('tilik.laporan_posisi', nks_id=s.nks_id, bulan=s.bulan, no_urut_sampel=s.no_urut_sampel) }}"
+                                       class="rounded-md border border-[#CA8A04]/70 bg-[#261E11] px-2.5 py-1 text-xs font-semibold text-[#FDE68A] hover:bg-[#CA8A04] hover:text-[#11100E]">
+                                        Lapor
+                                    </a>
+                                    {% endif %}
+                                    <a href="{{ url_for('tilik.sampel_show', sampel_id=s.id) }}" class="text-xs font-semibold text-[#FDBA74] hover:text-[#FBBF24] hover:underline">
+                                        Detail
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="8" class="px-4 py-6 text-center text-xs text-[#B8B0A4]">
+                                Tidak ada data sampel yang sesuai dengan filter.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="space-y-3 md:hidden">
+            {% if sampels.items %}
+                {% for s in sampels.items %}
+                {% set stalled = s.is_stalled() %}
+                {% set days = s.days_at_current_position() %}
+                <div class="rounded-2xl border {{ 'border-red-700/80 bg-[#2C1111]/45' if stalled else 'border-[#2E271F] bg-[#181614]' }} p-4 shadow-[0_10px_24px_-12px_rgba(0,0,0,0.8)]">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <p class="text-sm font-bold text-[#F5F5F4]">
+                                Sampel {{ s.no_urut_sampel }} ({{ s.jenis_label() }})
+                            </p>
+                            <p class="text-xs text-[#B8B0A4]">
+                                NKS {{ s.nks.kode_nks if s.nks else s.nks_id }} ({{ s.nks.kecamatan if s.nks else '' }}) | {{ s.bulan }}
+                            </p>
+                        </div>
+                        {% if stalled %}
+                        {{ badge('danger', 'Diam > 3 Hari') }}
+                        {% else %}
+                        {{ badge('normal', 'Normal') }}
+                        {% endif %}
+                    </div>
+
+                    <div class="mt-3 grid grid-cols-3 gap-2 border-t border-[#2E271F] pt-3 text-xs">
+                        <div>
+                            <span class="block text-[#B8B0A4]">Posisi</span>
+                            <div class="mt-1">{{ badge(s.posisi, s.posisi_label()) }}</div>
+                        </div>
+                        <div>
+                            <span class="block text-[#B8B0A4]">Pemegang</span>
+                            <span class="mt-1 block font-semibold text-[#F5F5F4]">{{ s.holder_display() }}</span>
+                        </div>
+                        <div>
+                            <span class="block text-[#B8B0A4]">Lama</span>
+                            <span class="mt-1 block font-semibold text-[#F5F5F4]">{{ days }} hari</span>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 flex flex-wrap justify-end gap-2">
+                        {% if can_report_position(tilik_user, s) %}
+                        <a href="{{ url_for('tilik.laporan_posisi', nks_id=s.nks_id, bulan=s.bulan, no_urut_sampel=s.no_urut_sampel) }}"
+                           class="tilik-btn-primary text-xs">
+                            Lapor Posisi
+                        </a>
+                        {% endif %}
+                        <a href="{{ url_for('tilik.sampel_show', sampel_id=s.id) }}" class="tilik-btn-secondary text-xs">
+                            Lihat Detail
+                        </a>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="tilik-card p-6 text-center text-sm text-[#B8B0A4]">
+                    Tidak ada data sampel yang sesuai dengan filter.
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="pt-1">
+            {{ pagination(sampels) }}
+        </div>
+    </div>
+</section>
