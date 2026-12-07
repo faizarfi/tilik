@@ -89,6 +89,8 @@ def resolve_storage_dir(app_config: dict | None = None) -> Path:
     configured = configured or os.environ.get("TILIK_STORAGE_DIR")
     if configured:
         return Path(configured).resolve()
+    if os.environ.get("VERCEL"):
+        return Path("/tmp/tilik_storage_private")
     return (PROJECT_ROOT / "storage_private").resolve()
 
 

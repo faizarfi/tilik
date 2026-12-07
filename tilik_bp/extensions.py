@@ -9,6 +9,7 @@ from flask import current_app, g, request, session, url_for
 from flask_login import LoginManager, current_user as fl_current_user, login_user as fl_login_user, logout_user as fl_logout_user
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import create_engine, event, func, select
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, scoped_session, sessionmaker
 from werkzeug.local import LocalProxy
 
@@ -77,6 +78,40 @@ def init_tilik_extensions(app) -> None:
     }
     if db_uri.startswith("mysql"):
         engine_kwargs["pool_recycle"] = 280
+        if os.environ.get("VERCEL"):
+            engine_kwargs["pool_size"] = 2
+            engine_kwargs["max_overflow"] = 3
+
+        url_obj = make_url(db_uri)
+        q = dict(url_obj.query)
+        raw_ca = q.get("ssl_ca")
+        if isinstance(raw_ca, (list, tuple)):
+            raw_ca = raw_ca[0] if raw_ca else None
+        needs_ssl = (
+            bool(raw_ca)
+            or (url_obj.host or "").endswith("tidbcloud.com")
+            or os.environ.get("DB_SSL", "").strip().lower() in {"1", "true", "yes"}
+        )
+        if needs_ssl:
+            ca_path: str | None = raw_ca if (raw_ca and os.path.exists(raw_ca)) else None
+            if not ca_path:
+                for candidate in (
+                    "/etc/ssl/certs/ca-certificates.crt",
+                    "/etc/pki/tls/certs/ca-bundle.crt",
+                ):
+                    if os.path.exists(candidate):
+                        ca_path = candidate
+                        break
+            if not ca_path:
+                try:
+                    import certifi
+
+                    ca_path = certifi.where()
+                except ImportError:
+                    ca_path = None
+            if ca_path:
+                q["ssl_ca"] = ca_path
+                db_uri = url_obj.set(query=q).render_as_string(hide_password=False)
 
     engine = create_engine(db_uri, **engine_kwargs)
 
