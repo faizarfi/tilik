@@ -5,6 +5,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from flask import Flask, redirect, url_for
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
@@ -37,6 +38,8 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.config["DEBUG"] = is_debug
     if test_config:
         app.config.update(test_config)
+    if not app.config["DEBUG"] and not app.config.get("TESTING"):
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # type: ignore[method-assign]
 
     app.register_blueprint(tilik_bp, url_prefix="/tilik")
 
