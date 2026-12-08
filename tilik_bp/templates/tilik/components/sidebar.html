@@ -13,6 +13,20 @@
 </a>
 {%- endmacro %}
 
+{% macro nav_soon(label, icon) -%}
+<div aria-disabled="true"
+     title="Fitur ini akan dibuka pada Januari 2027"
+     class="flex min-h-[44px] cursor-not-allowed select-none items-center justify-between gap-2.5 rounded-xl px-3.5 py-2 text-sm font-medium text-[#9A9185] opacity-75">
+    <span class="flex min-w-0 items-center gap-2.5">
+        <i data-lucide="{{ icon }}" class="h-4 w-4 shrink-0 opacity-70" aria-hidden="true"></i>
+        <span class="truncate">{{ label }}</span>
+    </span>
+    <span class="shrink-0 rounded-full border border-[#CA8A04]/55 bg-[#261E11] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#FBBF24]">
+        Soon
+    </span>
+</div>
+{%- endmacro %}
+
 <div x-show="sidebarOpen"
      x-cloak
      x-transition.opacity.duration.150ms
@@ -58,6 +72,7 @@
                 {{ nav_link('tilik.insiden_index', 'Laporkan Kendala', 'shield-alert', is_route('tilik.insiden_*'), 0, true) }}
             </div>
         {% else %}
+            {% set pml_soon = (tilik_user.role == 'pml') %}
             {{ nav_link(
                 tilik_user.dashboard_endpoint(),
                 'Dashboard',
@@ -66,11 +81,17 @@
             ) }}
 
             {{ nav_link('tilik.nks_index', 'Daftar NKS', 'map-pin', is_route('tilik.nks_*')) }}
+            {% if pml_soon %}
+            {{ nav_soon('Daftar Sampel', 'file-spreadsheet') }}
+            {{ nav_soon('Laporan Posisi', 'arrow-left-right') }}
+            {{ nav_soon('Riwayat Posisi', 'history') }}
+            {% else %}
             {{ nav_link('tilik.sampel_index', 'Daftar Sampel', 'file-spreadsheet', is_route('tilik.sampel_*')) }}
             {% if tilik_user.has_role(['admin', 'pml', 'operator']) %}
             {{ nav_link('tilik.laporan_posisi', 'Laporan Posisi', 'arrow-left-right', is_route('tilik.laporan_posisi', 'tilik.laporan_advance')) }}
             {% endif %}
             {{ nav_link('tilik.laporan_history', 'Riwayat Posisi', 'history', is_route('tilik.laporan_history')) }}
+            {% endif %}
 
             {% if tilik_user.has_role(['admin', 'supervisor', 'pj_spkrt']) %}
             {{ nav_link('tilik.monitoring_index', 'Monitoring', 'clock', is_route('tilik.monitoring_index')) }}
@@ -81,8 +102,13 @@
             {% endif %}
 
             {% if tilik_user.has_role(['admin', 'supervisor', 'pj_spkrt', 'pml', 'operator']) %}
-            {{ nav_link('tilik.batch_index', 'Kelengkapan Batch', 'layers', is_route('tilik.batch_*')) }}
-            {{ nav_link('tilik.resume_index', 'Resume Masalah', 'file-warning', is_route('tilik.resume_*')) }}
+                {% if pml_soon %}
+                {{ nav_soon('Kelengkapan Batch', 'layers') }}
+                {{ nav_soon('Resume Masalah', 'file-warning') }}
+                {% else %}
+                {{ nav_link('tilik.batch_index', 'Kelengkapan Batch', 'layers', is_route('tilik.batch_*')) }}
+                {{ nav_link('tilik.resume_index', 'Resume Masalah', 'file-warning', is_route('tilik.resume_*')) }}
+                {% endif %}
             {% endif %}
 
             {% if tilik_user.has_role(['admin', 'supervisor', 'pj_spkrt', 'pml']) %}
