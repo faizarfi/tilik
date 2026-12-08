@@ -83,12 +83,13 @@
                 is_route('tilik.dashboard', 'tilik.admin_dashboard', 'tilik.supervisor_dashboard', 'tilik.pj_dashboard', 'tilik.pml_dashboard', 'tilik.operator_dashboard')
             ) }}
 
-            {{ nav_link('tilik.nks_index', 'Daftar NKS', 'map-pin', is_route('tilik.nks_*')) }}
             {% if pml_soon %}
+            {{ nav_soon('Daftar NKS', 'map-pin') }}
             {{ nav_soon('Daftar Sampel', 'file-spreadsheet') }}
             {{ nav_soon('Laporan Posisi', 'arrow-left-right') }}
             {{ nav_soon('Riwayat Posisi', 'history') }}
             {% else %}
+            {{ nav_link('tilik.nks_index', 'Daftar NKS', 'map-pin', is_route('tilik.nks_*')) }}
             {{ nav_link('tilik.sampel_index', 'Daftar Sampel', 'file-spreadsheet', is_route('tilik.sampel_*')) }}
             {% if tilik_user.has_role(['admin', 'pml', 'operator']) %}
             {{ nav_link('tilik.laporan_posisi', 'Laporan Posisi', 'arrow-left-right', is_route('tilik.laporan_posisi', 'tilik.laporan_advance')) }}
