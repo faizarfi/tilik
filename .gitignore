@@ -2,6 +2,8 @@
 __pycache__/
 *.pyc
 .env
+.env.*
+!.env.example
 *.log
 storage_private/field-reports/photos/*
 storage_private/field-reports/signatures/*

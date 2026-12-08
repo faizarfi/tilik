@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
-import mimetypes
+import io
 
 from flask import abort, flash, redirect, render_template, request, send_file, url_for
 from sqlalchemy import and_, or_, select
@@ -486,12 +486,12 @@ def kegiatan_media(report_id: int, slot: str):
         "foto_1": report.foto_1_path,
         "foto_2": report.foto_2_path,
     }.get(slot)
-    file_path = PdfReportService.resolve_private_file(rel_path)
-    if not file_path:
+    loaded = PdfReportService.read_private_bytes(rel_path)
+    if not loaded:
         abort(404, "Lampiran belum tersedia.")
 
-    mime, _ = mimetypes.guess_type(str(file_path))
-    return send_file(file_path, mimetype=mime or "application/octet-stream")
+    data, mime = loaded
+    return send_file(io.BytesIO(data), mimetype=mime or "application/octet-stream")
 
 
 def _authorize_incident_view(user: User, incident: IncidentReport) -> None:
@@ -705,12 +705,13 @@ def insiden_proof(incident_id: int):
     incident = get_or_404(IncidentReport, incident_id, "Laporan insiden tidak ditemukan.")
     _authorize_incident_view(user, incident)
 
-    file_path = PdfReportService.resolve_private_file(incident.proof_pdf_path)
-    if not file_path:
+    loaded = PdfReportService.read_private_bytes(incident.proof_pdf_path)
+    if not loaded:
         abort(404, "File PDF bukti foto insiden belum tersedia.")
 
+    data, _ = loaded
     return send_file(
-        file_path,
+        io.BytesIO(data),
         mimetype="application/pdf",
         as_attachment=False,
         download_name=f"bukti-foto-insiden-{incident.id}.pdf",

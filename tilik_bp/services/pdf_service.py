@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import io
+import mimetypes
 import re
 import secrets
 from pathlib import Path
@@ -9,16 +10,46 @@ from typing import Any
 
 from flask import current_app, render_template
 from PIL import Image, ImageOps
+from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.datastructures import FileStorage
 from xhtml2pdf import pisa
 
 from ..config import PACKAGE_DIR, now_wib, resolve_storage_dir
-from ..models import FieldReport, IncidentReport, User
+from ..extensions import db_session
+from ..models import FieldReport, IncidentReport, PrivateFile, User
 
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+_PRIVATE_TABLE_READY_ENGINES: set[int] = set()
 
 
 class PdfReportService:
+    @staticmethod
+    def _normalize_rel_path(rel_path: str | None) -> str | None:
+        if not rel_path:
+            return None
+        cleaned = rel_path.replace("\\", "/").lstrip("/").strip()
+        if not cleaned or len(cleaned) > 255:
+            return None
+        parts = [p for p in cleaned.split("/") if p]
+        if not parts or any(p in {".", ".."} for p in parts):
+            return None
+        return "/".join(parts)
+
+    @staticmethod
+    def _ensure_private_file_table() -> bool:
+        engine = current_app.extensions.get("tilik_db_engine")
+        if engine is None:
+            return False
+        eid = id(engine)
+        if eid in _PRIVATE_TABLE_READY_ENGINES:
+            return True
+        try:
+            PrivateFile.__table__.create(bind=engine, checkfirst=True)
+            _PRIVATE_TABLE_READY_ENGINES.add(eid)
+            return True
+        except SQLAlchemyError:
+            return False
+
     @staticmethod
     def storage_root() -> Path:
         root = resolve_storage_dir(current_app.config)
@@ -27,10 +58,11 @@ class PdfReportService:
 
     @classmethod
     def resolve_private_file(cls, rel_path: str | None) -> Path | None:
-        if not rel_path:
+        norm = cls._normalize_rel_path(rel_path)
+        if not norm:
             return None
         root = cls.storage_root()
-        candidate = (root / rel_path.lstrip("/")).resolve()
+        candidate = (root / norm).resolve()
         try:
             candidate.relative_to(root)
         except ValueError:
@@ -38,8 +70,82 @@ class PdfReportService:
         return candidate if candidate.is_file() else None
 
     @classmethod
+    def save_private_bytes(cls, rel_path: str, data: bytes, mime_type: str) -> None:
+        norm = cls._normalize_rel_path(rel_path)
+        if not norm:
+            raise ValueError("Path penyimpanan lampiran tidak valid.")
+
+        if cls._ensure_private_file_table():
+            db_session.merge(
+                PrivateFile(
+                    path=norm,
+                    mime_type=mime_type,
+                    content=data,
+                    size_bytes=len(data),
+                    created_at=now_wib(),
+                )
+            )
+            db_session.flush()
+
+        try:
+            dest = cls.storage_root() / norm
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+        except OSError:
+            pass
+
+    @classmethod
+    def read_private_bytes(cls, rel_path: str | None) -> tuple[bytes, str] | None:
+        norm = cls._normalize_rel_path(rel_path)
+        if not norm:
+            return None
+
+        if cls._ensure_private_file_table():
+            try:
+                row = db_session.get(PrivateFile, norm)
+                if row and row.content:
+                    return bytes(row.content), row.mime_type or "application/octet-stream"
+            except SQLAlchemyError:
+                pass
+
+        target = cls.resolve_private_file(norm)
+        if not target:
+            return None
+        data = target.read_bytes()
+        if not data:
+            return None
+        mime, _ = mimetypes.guess_type(str(target))
+        if not mime:
+            ext = target.suffix.lower()
+            mime = (
+                "application/pdf"
+                if ext == ".pdf"
+                else ("image/png" if ext == ".png" else ("image/webp" if ext == ".webp" else "image/jpeg"))
+            )
+        return data, mime
+
+    @classmethod
     def delete_private_file(cls, rel_path: str | None) -> None:
-        target = cls.resolve_private_file(rel_path)
+        norm = cls._normalize_rel_path(rel_path)
+        if not norm:
+            return
+
+        if cls._ensure_private_file_table():
+            engine = current_app.extensions.get("tilik_db_engine")
+            if engine is not None:
+                try:
+                    with engine.begin() as conn:
+                        conn.execute(PrivateFile.__table__.delete().where(PrivateFile.path == norm))
+                except SQLAlchemyError:
+                    pass
+            try:
+                cached = db_session.identity_map.get((PrivateFile, (norm,), None))
+                if cached is not None:
+                    db_session.expunge(cached)
+            except Exception:
+                pass
+
+        target = cls.resolve_private_file(norm)
         if target and target.is_file():
             target.unlink(missing_ok=True)
 
@@ -145,16 +251,14 @@ class PdfReportService:
         if not raw:
             raise ValueError("File foto kosong atau gagal dibaca.")
 
-        clean_bytes, ext, _ = cls.sanitize_raster_bytes(
+        clean_bytes, ext, out_mime = cls.sanitize_raster_bytes(
             raw, target_format="jpeg", max_dim=1280, max_kb=100
         )
         rel_dir = directory.strip("/")
         filename = f"{now_wib().strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(5)}.{ext}"
         rel_path = f"{rel_dir}/{filename}"
 
-        dest = cls.storage_root() / rel_path
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(clean_bytes)
+        cls.save_private_bytes(rel_path, clean_bytes, out_mime)
 
         if old_path:
             cls.delete_private_file(old_path)
@@ -183,14 +287,12 @@ class PdfReportService:
         if not raw:
             return None
 
-        clean_bytes, ext, _ = cls.sanitize_raster_bytes(raw, target_format="png", max_dim=900)
+        clean_bytes, ext, out_mime = cls.sanitize_raster_bytes(raw, target_format="png", max_dim=900)
         rel_dir = directory.strip("/")
         filename = f"{now_wib().strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(5)}.{ext}"
         rel_path = f"{rel_dir}/{filename}"
 
-        dest = cls.storage_root() / rel_path
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(clean_bytes)
+        cls.save_private_bytes(rel_path, clean_bytes, out_mime)
 
         if old_path:
             cls.delete_private_file(old_path)
@@ -208,31 +310,24 @@ class PdfReportService:
 
     @classmethod
     def private_image_as_data_uri(cls, rel_path: str | None) -> str | None:
-        target = cls.resolve_private_file(rel_path)
-        if not target:
+        loaded = cls.read_private_bytes(rel_path)
+        if not loaded:
             return None
-        data = target.read_bytes()
-        if not data:
-            return None
-        ext = target.suffix.lower()
-        mime = "image/png" if ext == ".png" else ("image/webp" if ext == ".webp" else "image/jpeg")
+        data, mime = loaded
         return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
 
     @classmethod
     def private_image_pdf_meta(
         cls, rel_path: str | None, *, max_w: int, max_h: int
     ) -> dict[str, Any] | None:
-        target = cls.resolve_private_file(rel_path)
-        if not target:
+        loaded = cls.read_private_bytes(rel_path)
+        if not loaded:
             return None
-        data = target.read_bytes()
-        if not data:
-            return None
-        ext = target.suffix.lower()
-        if ext == ".webp":
+        data, mime = loaded
+        if mime == "image/webp" or (rel_path and rel_path.lower().endswith(".webp")):
             data, _, mime = cls.sanitize_raster_bytes(data, target_format="png", max_dim=1200)
-        else:
-            mime = "image/png" if ext == ".png" else "image/jpeg"
+        elif mime not in {"image/png", "image/jpeg"}:
+            mime = "image/png" if (rel_path and rel_path.lower().endswith(".png")) else "image/jpeg"
         w, h = cls.fit_image_box(data, max_w, max_h)
         return {
             "uri": f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}",
@@ -291,9 +386,7 @@ class PdfReportService:
         filename = f"{now_wib().strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(5)}.pdf"
         rel_path = f"{rel_dir}/{filename}"
 
-        dest = cls.storage_root() / rel_path
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(pdf_bytes)
+        cls.save_private_bytes(rel_path, pdf_bytes, "application/pdf")
 
         if old_path:
             cls.delete_private_file(old_path)

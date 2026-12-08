@@ -7,7 +7,7 @@ from typing import Any
 
 from flask_login import UserMixin
 from sqlalchemy import Boolean, CHAR, Date, DateTime, ForeignKey, Integer, SmallInteger, String, Text
-from sqlalchemy.dialects.mysql import BIGINT, LONGTEXT
+from sqlalchemy.dialects.mysql import BIGINT, LONGBLOB, LONGTEXT
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -720,3 +720,13 @@ class ActivityLog(Base):
     created_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     user: Mapped[User | None] = relationship("User")
+
+
+class PrivateFile(Base):
+    __tablename__ = "tilik_private_files"
+
+    path: Mapped[str] = mapped_column(String(255), primary_key=True)
+    mime_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    content: Mapped[bytes] = mapped_column(LONGBLOB, nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BIGINT(unsigned=True), nullable=False, default=0)
+    created_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

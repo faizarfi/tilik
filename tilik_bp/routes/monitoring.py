@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 from typing import Any
 
 from flask import abort, current_app, flash, redirect, render_template, request, send_file, url_for
@@ -633,9 +634,10 @@ def batch_proof(batch_id: int):
     if not batch.nks or not can_view_nks(user, batch.nks):
         abort(403, "Anda tidak memiliki akses ke bukti batch NKS ini.")
 
-    file_path = PdfReportService.resolve_private_file(batch.proof_pdf_path)
-    if not file_path:
+    loaded = PdfReportService.read_private_bytes(batch.proof_pdf_path)
+    if not loaded:
         abort(404, "File PDF bukti batch belum tersedia.")
 
+    data, _ = loaded
     filename = f"bukti-batch-{batch.nks.kode_nks}-{batch.bulan}.pdf"
-    return send_file(file_path, mimetype="application/pdf", as_attachment=False, download_name=filename)
+    return send_file(io.BytesIO(data), mimetype="application/pdf", as_attachment=False, download_name=filename)
