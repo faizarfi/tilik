@@ -150,15 +150,17 @@
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
-                    <label for="f-pejabat" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Nama Pejabat / Ketua SLS Setempat (Opsional)</label>
-                    <input id="f-pejabat" name="nama_pejabat" type="text"
+                    <label for="f-pejabat" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Nama Pejabat / Ketua SLS Setempat <span class="text-[#FCA5A5]">*</span></label>
+                    <input id="f-pejabat" name="nama_pejabat" type="text" required
                            value="{{ old('nama_pejabat', report.nama_pejabat if report else '') }}"
+                           placeholder="Nama Ketua RT/RW/SLS atau pejabat setempat"
                            class="tilik-input w-full text-base sm:text-sm">
                 </div>
                 <div>
-                    <label for="f-jabatan" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Jabatan Pejabat Setempat (Opsional)</label>
-                    <input id="f-jabatan" name="jabatan_pejabat" type="text"
+                    <label for="f-jabatan" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Jabatan Pejabat Setempat <span class="text-[#FCA5A5]">*</span></label>
+                    <input id="f-jabatan" name="jabatan_pejabat" type="text" required
                            value="{{ old('jabatan_pejabat', report.jabatan_pejabat if report else '') }}"
+                           placeholder="Contoh: Ketua RT 012 / Kepala Desa"
                            class="tilik-input w-full text-base sm:text-sm">
                 </div>
             </div>
@@ -170,12 +172,14 @@
         <div class="mt-4 grid gap-6 lg:grid-cols-2">
             <div>
                 <div class="mb-1 flex items-center justify-between">
-                    <span class="text-xs font-semibold text-[#D6D3D1]">Tanda Tangan Digital (Kanvas)</span>
+                    <span class="text-xs font-semibold text-[#D6D3D1]">Tanda Tangan Digital (Kanvas) <span class="text-[#FCA5A5]">* Wajib</span></span>
                     <button type="button" id="clear-sig-btn" class="min-h-[44px] px-2 text-xs font-semibold text-[#FCA5A5] hover:underline">Bersihkan</button>
                 </div>
                 <canvas id="sig-canvas" width="420" height="160"
+                        data-has-existing="{{ '1' if (report and report.signature_path) else '0' }}"
                         class="w-full rounded-xl border border-[#756752] bg-white"></canvas>
                 <input type="hidden" name="signature_data" id="sig-data-input" value="">
+                <p id="sig-required-error" class="mt-1.5 hidden text-xs font-semibold text-[#FCA5A5]">Tanda tangan petugas wajib diisi (gambar di kanvas atau unggah file tanda tangan).</p>
                 <div class="mt-3">
                     <label for="f-sig-file" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Atau Unggah File Tanda Tangan (PNG/JPG)</label>
                     <input id="f-sig-file" name="signature_file" type="file" accept="image/*" class="tilik-input w-full py-2 text-sm">
@@ -193,8 +197,8 @@
 
             <div class="space-y-4">
                 <div>
-                    <label for="f-foto1" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Bukti Foto Kegiatan 1 (Opsional)</label>
-                    <input id="f-foto1" name="foto_1" type="file" accept="image/*" class="tilik-input w-full py-2 text-sm">
+                    <label for="f-foto1" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Bukti Foto Kegiatan 1 <span class="text-[#FCA5A5]">* Wajib</span></label>
+                    <input id="f-foto1" name="foto_1" type="file" accept="image/*" {% if not (report and report.foto_1_path) %}required{% endif %} class="tilik-input w-full py-2 text-sm">
                     <p class="mt-1 text-xs text-[#B8B0A4]">Foto otomatis dikompres ke 50-100 KB saat dipilih (tidak perlu diperkecil manual).</p>
                     {% if report and report.foto_1_path %}
                     <img src="{{ url_for('tilik.kegiatan_media', report_id=report.id, slot='foto_1') }}"
@@ -203,8 +207,8 @@
                     {% endif %}
                 </div>
                 <div>
-                    <label for="f-foto2" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Bukti Foto Kegiatan 2 (Opsional)</label>
-                    <input id="f-foto2" name="foto_2" type="file" accept="image/*" class="tilik-input w-full py-2 text-sm">
+                    <label for="f-foto2" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Bukti Foto Kegiatan 2 <span class="text-[#FCA5A5]">* Wajib</span></label>
+                    <input id="f-foto2" name="foto_2" type="file" accept="image/*" {% if not (report and report.foto_2_path) %}required{% endif %} class="tilik-input w-full py-2 text-sm">
                     <p class="mt-1 text-xs text-[#B8B0A4]">Foto otomatis dikompres ke 50-100 KB saat dipilih (tidak perlu diperkecil manual).</p>
                     {% if report and report.foto_2_path %}
                     <img src="{{ url_for('tilik.kegiatan_media', report_id=report.id, slot='foto_2') }}"
@@ -213,8 +217,8 @@
                     {% endif %}
                 </div>
                 <label for="f-keg-pii" class="flex cursor-pointer items-start gap-3 rounded-xl border border-[#B45309]/80 bg-[#2A2112] p-3 text-sm text-[#FDE68A]">
-                    <input id="f-keg-pii" name="konfirmasi_tanpa_pii" type="checkbox" value="1" class="mt-0.5 h-5 w-5 rounded border-[#756752] bg-[#0D0C0B] text-[#EA580C]">
-                    <span>Saya menjamin foto dokumentasi tidak memperlihatkan identitas pribadi atau isian kuesioner responden.</span>
+                    <input id="f-keg-pii" name="konfirmasi_tanpa_pii" type="checkbox" value="1" {% if not (report and report.foto_1_path and report.foto_2_path) %}required{% endif %} class="mt-0.5 h-5 w-5 rounded border-[#756752] bg-[#0D0C0B] text-[#EA580C]">
+                    <span>Saya menjamin foto dokumentasi tidak memperlihatkan identitas pribadi atau isian kuesioner responden. <span class="font-semibold text-[#FCA5A5]">(Wajib)</span></span>
                 </label>
             </div>
         </div>
@@ -350,6 +354,30 @@ document.addEventListener('DOMContentLoaded', () => {
                 ctx.clearRect(0, 0, canvas.width, canvas.height);
                 sigInput.value = '';
                 hasDrawn = false;
+            });
+        }
+
+        const sigFileInput = document.getElementById('f-sig-file');
+        const sigErrEl = document.getElementById('sig-required-error');
+        const parentForm = canvas.closest('form');
+        const hasExistingSig = canvas.getAttribute('data-has-existing') === '1';
+
+        const hideSigErr = () => {
+            if (sigErrEl) sigErrEl.classList.add('hidden');
+        };
+        canvas.addEventListener('mousedown', hideSigErr);
+        canvas.addEventListener('touchstart', hideSigErr);
+        if (sigFileInput) sigFileInput.addEventListener('change', hideSigErr);
+
+        if (parentForm) {
+            parentForm.addEventListener('submit', (e) => {
+                const hasCanvasSig = Boolean((sigInput.value || '').trim().startsWith('data:image/'));
+                const hasFileSig = Boolean(sigFileInput && sigFileInput.files && sigFileInput.files.length > 0);
+                if (!hasExistingSig && !hasCanvasSig && !hasFileSig) {
+                    e.preventDefault();
+                    if (sigErrEl) sigErrEl.classList.remove('hidden');
+                    canvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
             });
         }
     }

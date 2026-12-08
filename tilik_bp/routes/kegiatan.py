@@ -119,6 +119,10 @@ def _validate_and_save_field_report(user: User, report: FieldReport | None = Non
         errors.append("Nama kecamatan wajib diisi.")
     if not dashboard_url:
         errors.append("Tautan dashboard hasil SPKRT wajib diisi.")
+    if not nama_pejabat:
+        errors.append("Nama Pejabat / Ketua SLS setempat wajib diisi.")
+    if not jabatan_pejabat:
+        errors.append("Jabatan Pejabat setempat wajib diisi.")
 
     kegiatan_items = _build_kegiatan_items(places, details, notes)
     if not kegiatan_items:
@@ -134,6 +138,18 @@ def _validate_and_save_field_report(user: User, report: FieldReport | None = Non
         pii_fields[f"kegiatan_keterangan.{idx}"] = item["keterangan"]
     if PrivacyValidationService.find_violating_fields(pii_fields):
         errors.append(PrivacyValidationService.BLOCKED_MESSAGE)
+
+    has_sig_canvas = sig_data.startswith("data:image/")
+    has_existing_sig = bool(report and report.signature_path)
+    has_existing_f1 = bool(report and report.foto_1_path)
+    has_existing_f2 = bool(report and report.foto_2_path)
+
+    if not (has_sig_file or has_sig_canvas or has_existing_sig):
+        errors.append("Tanda tangan petugas wajib diisi (gambar di kanvas atau unggah file tanda tangan).")
+    if not (has_photo_1 or has_existing_f1):
+        errors.append("Bukti Foto Kegiatan 1 wajib diunggah.")
+    if not (has_photo_2 or has_existing_f2):
+        errors.append("Bukti Foto Kegiatan 2 wajib diunggah.")
 
     if has_sig_file:
         ok, err_msg = validate_uploaded_image(sig_file, field_label="File tanda tangan", max_mb=10)

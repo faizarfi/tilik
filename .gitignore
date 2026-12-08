@@ -4,6 +4,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+Daftar_Akun_*.xlsx
 *.log
 storage_private/field-reports/photos/*
 storage_private/field-reports/signatures/*
