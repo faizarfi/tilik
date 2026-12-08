@@ -84,14 +84,14 @@
             <div>
                 <label for="f-ang1" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Anggaran yang Membiayai</label>
                 <input id="f-ang1" name="anggaran_membiayai" type="text" required
-                       value="{{ old('anggaran_membiayai', report.anggaran_membiayai if report else FieldReport.DEFAULT_ANGGARAN) }}"
+                       value="{{ old('anggaran_membiayai', report.anggaran_membiayai if report else (default_anggaran or FieldReport.DEFAULT_ANGGARAN)) }}"
                        class="tilik-input w-full text-base sm:text-sm">
             </div>
 
             <div>
                 <label for="f-ang2" class="mb-1 block text-sm font-semibold text-[#D6D3D1]">Anggaran yang Diperiksa</label>
                 <input id="f-ang2" name="anggaran_diperiksa" type="text" required
-                       value="{{ old('anggaran_diperiksa', report.anggaran_diperiksa if report else FieldReport.DEFAULT_ANGGARAN) }}"
+                       value="{{ old('anggaran_diperiksa', report.anggaran_diperiksa if report else (default_anggaran or FieldReport.DEFAULT_ANGGARAN)) }}"
                        class="tilik-input w-full text-base sm:text-sm">
             </div>
 

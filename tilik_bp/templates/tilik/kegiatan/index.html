@@ -18,6 +18,38 @@
     </div>
     {% endif %}
 
+    {% if tilik_user.role == 'admin' %}
+    <form method="post" action="{{ url_for('tilik.kegiatan_update_anggaran') }}"
+          class="tilik-card space-y-3 border-[#CA8A04]/45 p-5">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <div class="flex-1 space-y-1">
+                <label for="f-default-anggaran" class="block text-sm font-bold text-[#FBBF24]">
+                    Pengaturan Mata Anggaran Default (Admin)
+                </label>
+                <p class="text-xs text-[#D6D3D1]">
+                    Otomatis terisi pada formulir Laporan Pendataan baru. Ubah di sini kapan saja bila kode mata anggaran berubah.
+                </p>
+                <input id="f-default-anggaran" name="mata_anggaran" type="text" maxlength="60" required
+                       value="{{ default_anggaran }}"
+                       placeholder="Contoh: 2903.BMA.007.0510A.524113"
+                       class="tilik-input mt-2 min-h-[48px] w-full font-mono text-base sm:text-sm">
+            </div>
+            <div class="flex shrink-0 items-end">
+                <button type="submit" class="tilik-btn-gold min-h-[48px] w-full px-5 text-sm font-bold lg:w-auto">
+                    <i data-lucide="save" class="h-4 w-4" aria-hidden="true"></i>
+                    <span>Simpan Mata Anggaran</span>
+                </button>
+            </div>
+        </div>
+        <label for="f-apply-existing-anggaran" class="flex cursor-pointer items-center gap-2.5 text-xs text-[#D6D3D1]">
+            <input id="f-apply-existing-anggaran" name="apply_existing" type="checkbox" value="1"
+                   class="h-4 w-4 rounded border-[#756752] bg-[#0D0C0B] text-[#EA580C]">
+            <span>Terapkan juga kode mata anggaran baru ini ke seluruh laporan pendataan yang sudah tersimpan.</span>
+        </label>
+    </form>
+    {% endif %}
+
     <search>
         <form method="get" action="{{ url_for('tilik.kegiatan_index') }}" class="tilik-card space-y-3 p-5">
             <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">

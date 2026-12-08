@@ -3,14 +3,16 @@ from __future__ import annotations
 from datetime import date
 import io
 
-from flask import abort, flash, redirect, render_template, request, send_file, url_for
-from sqlalchemy import and_, or_, select
+from flask import abort, current_app, flash, redirect, render_template, request, send_file, url_for
+from sqlalchemy import and_, or_, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import selectinload
 
 from ..blueprint import tilik_bp as kegiatan_bp
 from ..config import now_wib
 from ..extensions import db_session, get_auth_user, paginate_select
 from ..models import (
+    AppSetting,
     FieldReport,
     IncidentReport,
     Nks,
@@ -30,6 +32,35 @@ from ..security import (
 )
 from ..services.pdf_service import PdfReportService
 from ._helpers import flash_errors, get_or_404, pdf_download_response, save_old_input, validate_uploaded_image
+
+
+_SETTINGS_TABLE_READY_ENGINES: set[int] = set()
+
+
+def _ensure_settings_table() -> bool:
+    engine = current_app.extensions.get("tilik_db_engine")
+    if engine is None:
+        return False
+    eid = id(engine)
+    if eid in _SETTINGS_TABLE_READY_ENGINES:
+        return True
+    try:
+        AppSetting.__table__.create(bind=engine, checkfirst=True)
+        _SETTINGS_TABLE_READY_ENGINES.add(eid)
+        return True
+    except SQLAlchemyError:
+        return False
+
+
+def _get_default_anggaran() -> str:
+    if _ensure_settings_table():
+        try:
+            row = db_session.get(AppSetting, AppSetting.KEY_DEFAULT_ANGGARAN)
+            if row and row.value and row.value.strip():
+                return row.value.strip()
+        except SQLAlchemyError:
+            pass
+    return FieldReport.DEFAULT_ANGGARAN
 
 
 def _build_kegiatan_items(places: list[str], details: list[str], notes: list[str]) -> list[dict[str, str]]:
@@ -377,8 +408,64 @@ def kegiatan_index():
         reports=reports,
         nks_list=nks_list,
         kecamatans=kecamatans,
+        default_anggaran=_get_default_anggaran(),
         filters={"peran": peran, "kecamatan": kecamatan, "nks_id": nks_id, "search": search},
     )
+
+
+@kegiatan_bp.route("/laporan-kegiatan/mata-anggaran", methods=["POST"])
+@role_required(User.ROLE_ADMIN)
+def kegiatan_update_anggaran():
+    user = get_auth_user()
+    kode = (request.form.get("mata_anggaran") or "").strip()
+    apply_existing = request.form.get("apply_existing") in {"1", "true", "on", "yes"}
+
+    if not kode:
+        flash_errors(["Kode mata anggaran wajib diisi."])
+        return redirect(url_for("tilik.kegiatan_index"))
+    if len(kode) > 60:
+        flash_errors(["Kode mata anggaran maksimal 60 karakter."])
+        return redirect(url_for("tilik.kegiatan_index"))
+
+    _ensure_settings_table()
+    now = now_wib()
+    db_session.merge(
+        AppSetting(
+            key=AppSetting.KEY_DEFAULT_ANGGARAN,
+            value=kode,
+            updated_by=user.id,
+            updated_at=now,
+        )
+    )
+    updated_count = 0
+    if apply_existing:
+        res = db_session.execute(
+            update(FieldReport).values(
+                anggaran_membiayai=kode,
+                anggaran_diperiksa=kode,
+                updated_at=now,
+            )
+        )
+        updated_count = int(res.rowcount or 0)
+
+    log_activity(
+        user_id=user.id,
+        action="field_report.budget_updated",
+        subject_type="App\\Models\\FieldReport",
+        subject_id=None,
+        description=(
+            f"Mata anggaran default Laporan Pendataan diubah menjadi {kode} oleh {user.name}"
+            + (f" (diterapkan ke {updated_count} laporan tersimpan)." if apply_existing else ".")
+        ),
+        ip_address=request.remote_addr,
+    )
+    db_session.commit()
+
+    msg = f"Mata anggaran default berhasil diperbarui menjadi {kode}."
+    if apply_existing:
+        msg += f" ({updated_count} laporan yang sudah ada ikut diperbarui.)"
+    flash(msg, "status")
+    return redirect(url_for("tilik.kegiatan_index"))
 
 
 @kegiatan_bp.route("/laporan-kegiatan/create", methods=["GET", "POST"])
@@ -412,6 +499,7 @@ def kegiatan_create():
             nks_list=nks_list,
             default_nks=default_nks,
             default_tujuan=default_tujuan,
+            default_anggaran=_get_default_anggaran(),
             permasalahan_options=FieldReport.PERMASALAHAN_OPTIONS,
             today_iso=now_wib().strftime("%Y-%m-%d"),
         ), 422
@@ -422,6 +510,7 @@ def kegiatan_create():
         nks_list=nks_list,
         default_nks=default_nks,
         default_tujuan=default_tujuan,
+        default_anggaran=_get_default_anggaran(),
         permasalahan_options=FieldReport.PERMASALAHAN_OPTIONS,
         today_iso=now_wib().strftime("%Y-%m-%d"),
     )

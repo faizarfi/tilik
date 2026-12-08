@@ -468,7 +468,7 @@ class IncidentReport(Base):
 class FieldReport(Base):
     __tablename__ = "field_reports"
 
-    DEFAULT_ANGGARAN = "2906.BMA.006.005A.524113"
+    DEFAULT_ANGGARAN = "2903.BMA.007.0510A.524113"
     DEFAULT_DASHBOARD_URL = "https://spkrt.web.bps.go.id/"
 
     PERMASALAHAN_OPTIONS = {
@@ -737,3 +737,14 @@ class PrivateFile(Base):
     content: Mapped[bytes] = mapped_column(LONGBLOB, nullable=False)
     size_bytes: Mapped[int] = mapped_column(BIGINT(unsigned=True), nullable=False, default=0)
     created_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class AppSetting(Base):
+    __tablename__ = "tilik_settings"
+
+    KEY_DEFAULT_ANGGARAN = "default_mata_anggaran"
+
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    value: Mapped[str] = mapped_column(String(255), nullable=False)
+    updated_by: Mapped[int | None] = mapped_column(BIGINT(unsigned=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
