@@ -6,7 +6,7 @@ Panduan ini menjelaskan cara menayangkan **TILIK-SPKRT 2027** secara gratis **ta
 
 ## Ringkasan Arsitektur
 
-- **Vercel (Hobby Free):** Menjalankan aplikasi Flask melalui serverless entrypoint `api/index.py` dan konfigurasi routing `vercel.json`. Seluruh rute `/tilik/*` serta aset statis dilayani otomatis melalui HTTPS.
+- **Vercel (Hobby Free):** Mendeteksi aplikasi Flask (`app.py` dengan variabel `app`) secara otomatis tanpa perlu rewrite di `vercel.json`. Seluruh rute `/tilik/*` serta aset statis dilayani otomatis melalui HTTPS.
 - **TiDB Cloud Starter (Free):** Menyimpan seluruh 23 tabel MySQL (`users`, `nks`, `sampels`, `log_status`, `field_reports`, dll.) dengan koneksi TLS/SSL otomatis (sertifikat CA ditangani oleh paket `certifi` di `tilik_bp/extensions.py`).
 
 ---
