@@ -101,3 +101,11 @@ def is_webentry_env_enabled(app_config: dict | None = None) -> bool:
             return val
         return str(val).strip().lower() in {"1", "true", "yes", "on"}
     return os.environ.get("WEBENTRY_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def is_pre_january_field_only() -> bool:
+    """When True (default before January 2027), PPL/PML focus on Laporan Pendataan, Forum & Insiden."""
+    raw = os.environ.get("TILIK_PRE_JANUARY_MODE")
+    if raw is not None and raw.strip() != "":
+        return raw.strip().lower() in {"1", "true", "yes", "on"}
+    return True

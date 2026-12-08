@@ -13,12 +13,12 @@
 </a>
 {%- endmacro %}
 
-{% macro nav_soon(label, icon) -%}
+{% macro nav_soon(label, icon, large=false) -%}
 <div aria-disabled="true"
      title="Fitur ini akan dibuka pada Januari 2027"
-     class="flex min-h-[44px] cursor-not-allowed select-none items-center justify-between gap-2.5 rounded-xl px-3.5 py-2 text-sm font-medium text-[#9A9185] opacity-75">
+     class="flex {{ 'min-h-[52px] text-[15px]' if large else 'min-h-[44px] text-sm' }} cursor-not-allowed select-none items-center justify-between gap-2.5 rounded-xl px-3.5 py-2 font-medium text-[#9A9185] opacity-75">
     <span class="flex min-w-0 items-center gap-2.5">
-        <i data-lucide="{{ icon }}" class="h-4 w-4 shrink-0 opacity-70" aria-hidden="true"></i>
+        <i data-lucide="{{ icon }}" class="{{ 'h-5 w-5' if large else 'h-4 w-4' }} shrink-0 opacity-70" aria-hidden="true"></i>
         <span class="truncate">{{ label }}</span>
     </span>
     <span class="shrink-0 rounded-full border border-[#CA8A04]/55 bg-[#261E11] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#FBBF24]">
@@ -62,26 +62,42 @@
     {% set is_ppl = (tilik_user.role == 'ppl') %}
     <nav class="flex-1 space-y-2 overflow-y-auto px-3 py-4">
         {% if is_ppl %}
-            {{ nav_link('tilik.laporan_posisi', 'Kirim Dokumen ke PML', 'arrow-left-right', is_route('tilik.laporan_posisi', 'tilik.laporan_advance'), 0, true) }}
-            {{ nav_link('tilik.kegiatan_index', 'Laporan Pendataan (PDF)', 'clipboard-check', is_route('tilik.kegiatan_*'), 0, true) }}
-            {{ nav_link('tilik.sampel_index', 'Daftar Sampel Saya', 'file-spreadsheet', is_route('tilik.sampel_*'), 0, true) }}
-            {{ nav_link('tilik.nks_index', 'Wilayah NKS Saya', 'map-pin', is_route('tilik.nks_*'), 0, true) }}
-
-            <div class="my-2.5 border-t border-[#2E271F] pt-2.5 space-y-2">
+            {% if pre_january_mode %}
+                {{ nav_link('tilik.kegiatan_index', 'Laporan Pendataan (PDF)', 'clipboard-check', is_route('tilik.kegiatan_*'), 0, true) }}
                 {{ nav_link('tilik.forum_index', 'Tanya Jawab Lapangan', 'message-square-text', is_route('tilik.forum_*'), 0, true) }}
                 {{ nav_link('tilik.insiden_index', 'Laporkan Kendala', 'shield-alert', is_route('tilik.insiden_*'), 0, true) }}
-            </div>
+
+                <div class="my-2.5 border-t border-[#2E271F] pt-2.5 space-y-2">
+                    {{ nav_soon('Kirim Dokumen ke PML', 'arrow-left-right', true) }}
+                    {{ nav_soon('Daftar Sampel Saya', 'file-spreadsheet', true) }}
+                    {{ nav_soon('Wilayah NKS Saya', 'map-pin', true) }}
+                </div>
+            {% else %}
+                {{ nav_link('tilik.laporan_posisi', 'Kirim Dokumen ke PML', 'arrow-left-right', is_route('tilik.laporan_posisi', 'tilik.laporan_advance'), 0, true) }}
+                {{ nav_link('tilik.kegiatan_index', 'Laporan Pendataan (PDF)', 'clipboard-check', is_route('tilik.kegiatan_*'), 0, true) }}
+                {{ nav_link('tilik.sampel_index', 'Daftar Sampel Saya', 'file-spreadsheet', is_route('tilik.sampel_*'), 0, true) }}
+                {{ nav_link('tilik.nks_index', 'Wilayah NKS Saya', 'map-pin', is_route('tilik.nks_*'), 0, true) }}
+
+                <div class="my-2.5 border-t border-[#2E271F] pt-2.5 space-y-2">
+                    {{ nav_link('tilik.forum_index', 'Tanya Jawab Lapangan', 'message-square-text', is_route('tilik.forum_*'), 0, true) }}
+                    {{ nav_link('tilik.insiden_index', 'Laporkan Kendala', 'shield-alert', is_route('tilik.insiden_*'), 0, true) }}
+                </div>
+            {% endif %}
         {% else %}
-            {% set pml_soon = (tilik_user.role == 'pml') %}
+            {% set pml_soon = (tilik_user.role == 'pml' and pre_january_mode) %}
             {% if tilik_user.role == 'pml' %}
             {{ nav_link('tilik.kegiatan_index', 'Laporan Pendataan (PDF)', 'clipboard-check', is_route('tilik.kegiatan_*')) }}
             {% endif %}
+            {% if pml_soon %}
+            {{ nav_soon('Dashboard', 'layout-dashboard') }}
+            {% else %}
             {{ nav_link(
                 tilik_user.dashboard_endpoint(),
                 'Dashboard',
                 'layout-dashboard',
                 is_route('tilik.dashboard', 'tilik.admin_dashboard', 'tilik.supervisor_dashboard', 'tilik.pj_dashboard', 'tilik.pml_dashboard', 'tilik.operator_dashboard')
             ) }}
+            {% endif %}
 
             {% if pml_soon %}
             {{ nav_soon('Daftar NKS', 'map-pin') }}

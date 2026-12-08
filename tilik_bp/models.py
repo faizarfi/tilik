@@ -11,7 +11,7 @@ from sqlalchemy.dialects.mysql import BIGINT, LONGBLOB, LONGTEXT
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.orm.attributes import flag_modified
 
-from .config import now_wib
+from .config import is_pre_january_field_only, now_wib
 from .extensions import Base
 
 
@@ -88,6 +88,8 @@ class User(UserMixin, Base):
         return self.ROLES.get(self.role, self.role.upper())
 
     def dashboard_endpoint(self) -> str:
+        if is_pre_january_field_only() and self.role in {self.ROLE_PML, self.ROLE_PPL}:
+            return "tilik.kegiatan_index"
         return {
             self.ROLE_ADMIN: "tilik.admin_dashboard",
             self.ROLE_SUPERVISOR: "tilik.supervisor_dashboard",

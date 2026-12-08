@@ -4,7 +4,7 @@ from flask import render_template, request, url_for
 from sqlalchemy import and_, func, select
 
 from .blueprint import tilik_bp
-from .config import format_id_datetime
+from .config import format_id_datetime, is_pre_january_field_only
 from .extensions import db_session, get_auth_user, init_tilik_extensions
 from .models import (
     Answer,
@@ -101,6 +101,7 @@ def _inject_tilik_context():
 
     return {
         "tilik_user": user,
+        "pre_january_mode": is_pre_january_field_only(),
         "unread_notifications": unread_notifications,
         "unread_count": unread_count,
         "pending_validation_count": pending_validation_count,
