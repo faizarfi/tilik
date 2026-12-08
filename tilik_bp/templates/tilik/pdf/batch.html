@@ -7,7 +7,7 @@
     <style>{{ pdf_base_styles('landscape') }}</style>
 </head>
 <body>
-{{ pdf_header('REKAP KELENGKAPAN BATCH DOKUMEN SPKRT 2027', 'Bulan: ' ~ bulan ~ (' | Kecamatan: ' ~ kecamatan if kecamatan else ' | Semua Kecamatan'), logo_data_uri, generated_at, viewer) }}
+{{ pdf_header('REKAP KELENGKAPAN BATCH DOKUMEN SPKRT 2027', 'Bulan: ' ~ bulan ~ (' | Kecamatan: ' ~ kecamatan if kecamatan else ' | Semua Kecamatan'), logo_data_uri, generated_at, viewer, bps_logo_data_uri) }}
 
 <table class="data-table">
     <thead>

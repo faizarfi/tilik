@@ -510,6 +510,37 @@ def kegiatan_media(report_id: int, slot: str):
     return send_file(io.BytesIO(data), mimetype=mime or "application/octet-stream")
 
 
+@kegiatan_bp.route("/laporan-kegiatan/<int:report_id>/delete", methods=["POST", "DELETE"])
+@role_required(User.ROLE_ADMIN, User.ROLE_PML, User.ROLE_PPL)
+def kegiatan_delete(report_id: int):
+    user = get_auth_user()
+    report = get_or_404(FieldReport, report_id, "Laporan pendataan tidak ditemukan.")
+    if not report.can_be_deleted_by(user):
+        abort(403, "Anda hanya dapat menghapus laporan pendataan milik Anda sendiri.")
+
+    files_to_remove = [p for p in (report.signature_path, report.foto_1_path, report.foto_2_path) if p]
+    rep_id = report.id
+    rep_petugas = report.nama_petugas
+    rep_kec = report.kecamatan
+
+    db_session.delete(report)
+    log_activity(
+        user_id=user.id,
+        action="field_report.deleted",
+        subject_type="App\\Models\\FieldReport",
+        subject_id=rep_id,
+        description=f"Laporan Pendataan SPKRT #{rep_id} ({rep_petugas} - {rep_kec}) dihapus oleh {user.name}.",
+        ip_address=request.remote_addr,
+    )
+    db_session.commit()
+
+    for rel_path in files_to_remove:
+        PdfReportService.delete_private_file(rel_path)
+
+    flash("Laporan Pendataan SPKRT beserta lampirannya berhasil dihapus.", "status")
+    return redirect(url_for("tilik.kegiatan_index"))
+
+
 def _authorize_incident_view(user: User, incident: IncidentReport) -> None:
     if not user.is_global_viewer() and incident.reported_by != user.id:
         abort(403, "Anda tidak memiliki akses ke laporan insiden ini.")

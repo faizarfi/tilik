@@ -344,6 +344,14 @@ class PdfReportService:
         return f"data:image/png;base64,{base64.b64encode(data).decode('ascii')}"
 
     @staticmethod
+    def bps_logo_data_uri() -> str | None:
+        logo_path = PACKAGE_DIR / "static" / "images" / "bps-logo.png"
+        if not logo_path.is_file():
+            return None
+        data = logo_path.read_bytes()
+        return f"data:image/png;base64,{base64.b64encode(data).decode('ascii')}"
+
+    @staticmethod
     def render_html_to_pdf_bytes(html: str) -> bytes:
         pdf_out = io.BytesIO()
         status = pisa.CreatePDF(io.BytesIO(html.encode("utf-8")), dest=pdf_out, encoding="utf-8")
@@ -374,6 +382,7 @@ class PdfReportService:
         html = render_template(
             "tilik/pdf/photo_proof.html",
             logo_data_uri=cls.logo_data_uri(),
+            bps_logo_data_uri=cls.bps_logo_data_uri(),
             image_data_uri=image_data_uri,
             image_w=img_w,
             image_h=img_h,
@@ -399,6 +408,7 @@ class PdfReportService:
         html = render_template(
             "tilik/pdf/monitoring.html",
             logo_data_uri=cls.logo_data_uri(),
+            bps_logo_data_uri=cls.bps_logo_data_uri(),
             viewer=viewer,
             generated_at=now,
             **data,
@@ -414,6 +424,7 @@ class PdfReportService:
         html = render_template(
             "tilik/pdf/batch.html",
             logo_data_uri=cls.logo_data_uri(),
+            bps_logo_data_uri=cls.bps_logo_data_uri(),
             viewer=viewer,
             bulan=bulan,
             kecamatan=kecamatan,
@@ -431,6 +442,7 @@ class PdfReportService:
         html = render_template(
             "tilik/pdf/history.html",
             logo_data_uri=cls.logo_data_uri(),
+            bps_logo_data_uri=cls.bps_logo_data_uri(),
             viewer=viewer,
             logs=logs,
             filters=filters,
@@ -445,6 +457,7 @@ class PdfReportService:
         html = render_template(
             "tilik/pdf/incident.html",
             logo_data_uri=cls.logo_data_uri(),
+            bps_logo_data_uri=cls.bps_logo_data_uri(),
             incident=incident,
             generated_at=now,
         )
@@ -460,6 +473,7 @@ class PdfReportService:
         html = render_template(
             "tilik/pdf/field_report.html",
             logo_data_uri=cls.logo_data_uri(),
+            bps_logo_data_uri=cls.bps_logo_data_uri(),
             report=report,
             signature_pdf=sig_pdf,
             foto1_pdf=foto1_pdf,

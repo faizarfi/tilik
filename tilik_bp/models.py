@@ -547,6 +547,11 @@ class FieldReport(Base):
     def can_be_edited_by(self, user: User) -> bool:
         return user.has_role(User.ROLE_ADMIN) or self.user_id == user.id
 
+    def can_be_deleted_by(self, user: User) -> bool:
+        if user.has_role(User.ROLE_ADMIN):
+            return True
+        return user.has_role([User.ROLE_PPL, User.ROLE_PML]) and self.user_id == user.id
+
 
 class Question(Base):
     __tablename__ = "questions"

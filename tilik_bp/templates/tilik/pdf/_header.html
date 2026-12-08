@@ -104,22 +104,22 @@ table {
 }
 {%- endmacro %}
 
-{% macro pdf_header(title, subtitle, logo_data_uri, generated_at, viewer=None) -%}
+{% macro pdf_header(title, subtitle, logo_data_uri, generated_at, viewer=None, bps_logo_data_uri=None) -%}
 <table class="hdr-wrap">
     <tr>
-        <td style="width: 44px; vertical-align: middle;">
-            {% if logo_data_uri %}
-            <img src="{{ logo_data_uri }}" style="width: 36px; height: 36px;">
+        <td style="width: 46px; vertical-align: middle; text-align: left;">
+            {% if bps_logo_data_uri %}
+            <img src="{{ bps_logo_data_uri }}" width="38" height="38" alt="Logo BPS">
             {% endif %}
         </td>
-        <td style="vertical-align: middle;">
+        <td style="vertical-align: middle; text-align: center; padding: 0 8px;">
             <p class="hdr-title">{{ title }}</p>
             <p class="hdr-sub">{{ subtitle }}</p>
+            <p class="hdr-sub" style="font-size: 7.5pt;">Dicetak: {{ generated_at | id_dt('full') }}{% if viewer %} &middot; Oleh: {{ viewer.name }} ({{ viewer.role_label() }}){% endif %}</p>
         </td>
-        <td class="hdr-meta" style="width: 210px; vertical-align: middle;">
-            <div>Dicetak: {{ generated_at | id_dt('full') }}</div>
-            {% if viewer %}
-            <div>Oleh: {{ viewer.name }} ({{ viewer.role_label() }})</div>
+        <td style="width: 46px; vertical-align: middle; text-align: right;">
+            {% if logo_data_uri %}
+            <img src="{{ logo_data_uri }}" width="38" height="38" alt="Logo TILIK">
             {% endif %}
         </td>
     </tr>

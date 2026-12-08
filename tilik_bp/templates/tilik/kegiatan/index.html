@@ -113,6 +113,18 @@
                         <span>Ubah</span>
                     </a>
                     {% endif %}
+                    {% if rep.can_be_deleted_by(tilik_user) %}
+                    <form method="post"
+                          action="{{ url_for('tilik.kegiatan_delete', report_id=rep.id) }}"
+                          onsubmit="return confirm('Yakin ingin menghapus laporan pendataan milik {{ rep.nama_petugas }} ini beserta foto dan tanda tangannya?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit"
+                                class="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-red-700/80 bg-[#2C1111] px-4 text-sm font-semibold text-[#FCA5A5] transition hover:bg-[#3F1616]">
+                            <i data-lucide="trash-2" class="h-4 w-4" aria-hidden="true"></i>
+                            <span>Hapus</span>
+                        </button>
+                    </form>
+                    {% endif %}
                 </div>
             </div>
 

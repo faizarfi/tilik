@@ -117,18 +117,20 @@
     <div class="header-brand">
         <table cellspacing="0" cellpadding="0">
             <tr>
-                {% if logo_data_uri %}
-                <td style="width: 40px; vertical-align: middle;">
-                    <img src="{{ logo_data_uri }}" width="32" height="32" alt="Logo">
+                <td style="width: 48px; vertical-align: middle; text-align: left;">
+                    {% if bps_logo_data_uri %}
+                    <img src="{{ bps_logo_data_uri }}" width="38" height="38" alt="Logo BPS">
+                    {% endif %}
                 </td>
-                {% endif %}
-                <td style="vertical-align: middle;">
-                    <div style="font-size: 9.5pt; font-weight: bold; color: #181614;">BADAN PUSAT STATISTIK KABUPATEN KARANGANYAR</div>
+                <td style="vertical-align: middle; text-align: center; padding: 0 8px;">
+                    <div style="font-size: 10pt; font-weight: bold; color: #181614;">BADAN PUSAT STATISTIK KABUPATEN KARANGANYAR</div>
                     <div style="font-size: 7.8pt; color: #57534E; margin-top: 1px;">TILIK-SPKRT 2027 &middot; Laporan Pendataan &amp; Pengawasan Lapangan ({{ report.peran_label() }})</div>
+                    <div style="font-size: 7.5pt; color: #57534E; margin-top: 1px;">NKS: {{ report.nks.kode_nks if report.nks else '-' }} &middot; Kecamatan: {{ report.kecamatan }}</div>
                 </td>
-                <td style="width: 145px; text-align: right; vertical-align: middle; font-size: 7.8pt; color: #57534E;">
-                    <div>NKS: {{ report.nks.kode_nks if report.nks else '-' }}</div>
-                    <div>Kecamatan: {{ report.kecamatan }}</div>
+                <td style="width: 48px; vertical-align: middle; text-align: right;">
+                    {% if logo_data_uri %}
+                    <img src="{{ logo_data_uri }}" width="38" height="38" alt="Logo TILIK">
+                    {% endif %}
                 </td>
             </tr>
         </table>
