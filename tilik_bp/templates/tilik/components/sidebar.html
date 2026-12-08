@@ -73,6 +73,9 @@
             </div>
         {% else %}
             {% set pml_soon = (tilik_user.role == 'pml') %}
+            {% if tilik_user.role == 'pml' %}
+            {{ nav_link('tilik.kegiatan_index', 'Laporan Pendataan (PDF)', 'clipboard-check', is_route('tilik.kegiatan_*')) }}
+            {% endif %}
             {{ nav_link(
                 tilik_user.dashboard_endpoint(),
                 'Dashboard',
@@ -111,7 +114,7 @@
                 {% endif %}
             {% endif %}
 
-            {% if tilik_user.has_role(['admin', 'supervisor', 'pj_spkrt', 'pml']) %}
+            {% if tilik_user.has_role(['admin', 'supervisor', 'pj_spkrt']) %}
             {{ nav_link('tilik.kegiatan_index', 'Laporan Pendataan (PDF)', 'clipboard-check', is_route('tilik.kegiatan_*')) }}
             {% endif %}
 
