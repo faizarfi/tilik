@@ -50,6 +50,155 @@
     </form>
     {% endif %}
 
+    {% if tilik_user.is_global_viewer() and compliance_summary %}
+    <script type="application/json" id="compliance-rows-data">{{ compliance_rows | tojson }}</script>
+    <section x-data="fieldReportCompliance()" class="tilik-card space-y-4 p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[#2E271F] pb-3">
+            <div>
+                <h2 class="text-base font-bold text-[#FBBF24]">Pantau Pengisian Laporan PML &amp; PPL</h2>
+                <p class="mt-0.5 text-xs text-[#D6D3D1]">
+                    Pantau petugas yang belum atau sudah mengirim Laporan Pendataan SPKRT dari total {{ compliance_summary.total_petugas }} petugas aktif.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button"
+                        @click="copyPendingList()"
+                        x-show="pendingFiltered().length > 0"
+                        class="tilik-btn-secondary min-h-[44px] px-3 text-xs font-semibold">
+                    <i data-lucide="copy" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                    <span x-text="copied ? 'Tersalin!' : 'Salin Belum Mengisi'"></span>
+                </button>
+                <button type="button"
+                        @click="expanded = !expanded"
+                        class="tilik-btn-secondary min-h-[44px] px-3 text-xs font-semibold">
+                    <span x-text="expanded ? 'Sembunyikan Daftar' : 'Tampilkan Daftar'"></span>
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div class="tilik-surface p-3">
+                <p class="text-[11px] font-bold uppercase tracking-wide text-[#B8B0A4]">PML Belum Mengisi</p>
+                <p class="mt-1 text-xl font-bold text-[#FCA5A5]">{{ compliance_summary.pml_pending }} <span class="text-xs font-normal text-[#B8B0A4]">/ {{ compliance_summary.pml_total }}</span></p>
+            </div>
+            <div class="tilik-surface p-3">
+                <p class="text-[11px] font-bold uppercase tracking-wide text-[#B8B0A4]">PML Sudah Mengisi</p>
+                <p class="mt-1 text-xl font-bold text-[#86EFAC]">{{ compliance_summary.pml_submitted }} <span class="text-xs font-normal text-[#B8B0A4]">/ {{ compliance_summary.pml_total }}</span></p>
+            </div>
+            <div class="tilik-surface p-3">
+                <p class="text-[11px] font-bold uppercase tracking-wide text-[#B8B0A4]">PPL Belum Mengisi</p>
+                <p class="mt-1 text-xl font-bold text-[#FCA5A5]">{{ compliance_summary.ppl_pending }} <span class="text-xs font-normal text-[#B8B0A4]">/ {{ compliance_summary.ppl_total }}</span></p>
+            </div>
+            <div class="tilik-surface p-3">
+                <p class="text-[11px] font-bold uppercase tracking-wide text-[#B8B0A4]">PPL Sudah Mengisi</p>
+                <p class="mt-1 text-xl font-bold text-[#86EFAC]">{{ compliance_summary.ppl_submitted }} <span class="text-xs font-normal text-[#B8B0A4]">/ {{ compliance_summary.ppl_total }}</span></p>
+            </div>
+        </div>
+
+        <div x-show="expanded" class="space-y-3">
+            <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" @click="statusFilter = 'pending'"
+                            :class="statusFilter === 'pending' ? 'bg-[#C2410C] text-white border-[#F59E0B]' : 'bg-[#12100E] text-[#E7E5E4] border-[#3B3228]'"
+                            class="min-h-[44px] rounded-xl border px-3 text-xs font-bold transition">
+                        Belum Mengisi ({{ compliance_summary.total_pending }})
+                    </button>
+                    <button type="button" @click="statusFilter = 'submitted'"
+                            :class="statusFilter === 'submitted' ? 'bg-[#0D2418] text-[#86EFAC] border-emerald-700/70' : 'bg-[#12100E] text-[#E7E5E4] border-[#3B3228]'"
+                            class="min-h-[44px] rounded-xl border px-3 text-xs font-bold transition">
+                        Sudah Mengisi ({{ compliance_summary.total_submitted }})
+                    </button>
+                    <button type="button" @click="statusFilter = 'all'"
+                            :class="statusFilter === 'all' ? 'bg-[#CA8A04] text-[#11100E] border-[#FBBF24]' : 'bg-[#12100E] text-[#E7E5E4] border-[#3B3228]'"
+                            class="min-h-[44px] rounded-xl border px-3 text-xs font-bold transition">
+                        Semua ({{ compliance_summary.total_petugas }})
+                    </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <select x-model="roleFilter" aria-label="Filter peran pemantauan"
+                            class="tilik-input min-h-[44px] w-auto text-xs">
+                        <option value="all">Semua Peran (PML &amp; PPL)</option>
+                        <option value="pml">PML Saja ({{ compliance_summary.pml_total }})</option>
+                        <option value="ppl">PPL Saja ({{ compliance_summary.ppl_total }})</option>
+                    </select>
+                    <input type="text" x-model.trim="query" placeholder="Cari nama / NKS / kec..."
+                           aria-label="Cari petugas belum mengisi"
+                           class="tilik-input min-h-[44px] w-full sm:flex-1 text-xs">
+                </div>
+            </div>
+
+            <div class="max-h-80 overflow-y-auto overflow-x-auto rounded-xl border border-[#2E271F] bg-[#12100E]">
+                <table class="min-w-full divide-y divide-[#2E271F] text-left text-xs">
+                    <thead class="sticky top-0 z-10 bg-[#1B1712] text-[11px] uppercase tracking-wide text-[#FBBF24]">
+                        <tr>
+                            <th class="px-3 py-2.5">Petugas</th>
+                            <th class="px-3 py-2.5">Peran</th>
+                            <th class="px-3 py-2.5">Wilayah NKS &amp; Kecamatan</th>
+                            <th class="px-3 py-2.5">Status Laporan</th>
+                            <th class="px-3 py-2.5 text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#2E271F]">
+                        <template x-if="filteredRows().length === 0">
+                            <tr>
+                                <td colspan="5" class="px-4 py-6 text-center text-[#B8B0A4]">
+                                    Tidak ada petugas yang cocok dengan filter ini.
+                                </td>
+                            </tr>
+                        </template>
+                        <template x-for="row in filteredRows()" :key="row.id">
+                            <tr class="hover:bg-[#1E1A14]">
+                                <td class="px-3 py-2.5">
+                                    <p class="font-bold text-[#F5F5F4]" x-text="row.name"></p>
+                                    <p class="font-mono text-[11px] text-[#B8B0A4]" x-text="row.kode_petugas"></p>
+                                </td>
+                                <td class="px-3 py-2.5">
+                                    <span :class="row.role === 'pml' ? 'border-[#C2410C]/80 bg-[#2D180C] text-[#FED7AA]' : 'border-[#B45309]/80 bg-[#2A2112] text-[#FDE68A]'"
+                                          class="inline-block rounded-md border px-2 py-0.5 text-[11px] font-bold"
+                                          x-text="row.role_label"></span>
+                                </td>
+                                <td class="px-3 py-2.5">
+                                    <div class="flex flex-wrap gap-1.5">
+                                        <template x-for="n in row.nks_items" :key="n.kode_nks">
+                                            <span :class="n.reported ? 'border-emerald-700/70 bg-[#0D2418] text-[#86EFAC]' : 'border-[#3B3228] bg-[#1B1712] text-[#D6D3D1]'"
+                                                  class="rounded border px-2 py-0.5 font-mono text-[11px]"
+                                                  x-text="n.kode_nks + ' (' + n.kecamatan + ')'"></span>
+                                        </template>
+                                    </div>
+                                </td>
+                                <td class="px-3 py-2.5">
+                                    <template x-if="row.has_submitted">
+                                        <div>
+                                            <span class="inline-block rounded-md border border-emerald-700/70 bg-[#0D2418] px-2 py-0.5 text-[11px] font-bold text-[#86EFAC]"
+                                                  x-text="'Sudah (' + row.report_count + ' laporan)'"></span>
+                                            <p class="mt-0.5 text-[11px] text-[#B8B0A4]"
+                                               x-text="'Terakhir: ' + row.latest_date + (row.total_nks > 1 ? ' · ' + row.covered_nks + '/' + row.total_nks + ' NKS' : '')"></p>
+                                        </div>
+                                    </template>
+                                    <template x-if="!row.has_submitted">
+                                        <span class="inline-block rounded-md border border-red-700/80 bg-[#2C1111] px-2 py-0.5 text-[11px] font-bold text-[#FCA5A5]">
+                                            Belum Mengisi
+                                        </span>
+                                    </template>
+                                </td>
+                                <td class="px-3 py-2.5 text-right">
+                                    <a x-show="row.has_submitted"
+                                       :href="'{{ url_for('tilik.kegiatan_index') }}?search=' + encodeURIComponent(row.name)"
+                                       class="inline-flex min-h-[44px] items-center rounded-lg border border-[#3B3228] bg-[#1B1712] px-3 text-[11px] font-semibold text-[#FBBF24] hover:border-[#CA8A04]">
+                                        Lihat Laporan
+                                    </a>
+                                    <span x-show="!row.has_submitted" class="text-[11px] text-[#B8B0A4]">Menunggu</span>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
     <search>
         <form method="get" action="{{ url_for('tilik.kegiatan_index') }}" class="tilik-card space-y-3 p-5">
             <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
@@ -194,4 +343,64 @@
     <div>{{ pagination(reports) }}</div>
     {% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+{% if tilik_user.is_global_viewer() and compliance_summary %}
+<script>
+window.fieldReportCompliance = function () {
+    let rows = [];
+    try {
+        const el = document.getElementById('compliance-rows-data');
+        rows = el ? JSON.parse(el.textContent || '[]') : [];
+    } catch (e) {
+        rows = [];
+    }
+    return {
+        rows,
+        expanded: true,
+        statusFilter: 'pending',
+        roleFilter: 'all',
+        query: '',
+        copied: false,
+        filteredRows() {
+            const q = (this.query || '').toLowerCase();
+            return this.rows.filter((r) => {
+                if (this.statusFilter === 'pending' && r.has_submitted) return false;
+                if (this.statusFilter === 'submitted' && !r.has_submitted) return false;
+                if (this.roleFilter !== 'all' && r.role !== this.roleFilter) return false;
+                if (!q) return true;
+                const hay = `${r.name} ${r.kode_petugas} ${r.role_label} ${r.nks_search}`.toLowerCase();
+                return hay.includes(q);
+            });
+        },
+        pendingFiltered() {
+            const q = (this.query || '').toLowerCase();
+            return this.rows.filter((r) => {
+                if (r.has_submitted) return false;
+                if (this.roleFilter !== 'all' && r.role !== this.roleFilter) return false;
+                if (!q) return true;
+                const hay = `${r.name} ${r.kode_petugas} ${r.role_label} ${r.nks_search}`.toLowerCase();
+                return hay.includes(q);
+            });
+        },
+        copyPendingList() {
+            const list = this.pendingFiltered();
+            if (!list.length) return;
+            const lines = ['Daftar Petugas Belum Mengisi Laporan Pendataan SPKRT:'];
+            list.forEach((r, idx) => {
+                lines.push(`${idx + 1}. [${r.role_label}] ${r.name} (${r.kode_petugas}) - ${r.kecamatan_text}`);
+            });
+            const text = lines.join('\n');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    this.copied = true;
+                    setTimeout(() => { this.copied = false; }, 2200);
+                });
+            }
+        },
+    };
+};
+</script>
+{% endif %}
 {% endblock %}

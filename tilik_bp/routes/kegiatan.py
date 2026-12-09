@@ -9,7 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import selectinload
 
 from ..blueprint import tilik_bp as kegiatan_bp
-from ..config import now_wib
+from ..config import format_id_datetime, now_wib
 from ..extensions import db_session, get_auth_user, paginate_select
 from ..models import (
     AppSetting,
@@ -356,6 +356,100 @@ def _validate_and_save_field_report(user: User, report: FieldReport | None = Non
     return report, []
 
 
+def _build_field_report_compliance() -> tuple[list[dict[str, object]], dict[str, int]]:
+    officers = list(
+        db_session.scalars(
+            select(User)
+            .options(selectinload(User.active_nks_assignments).selectinload(NksAssignment.nks))
+            .where(and_(User.is_active.is_(True), User.role.in_([User.ROLE_PML, User.ROLE_PPL])))
+            .order_by(User.role.asc(), User.kode_petugas.asc(), User.name.asc())
+        ).all()
+    )
+
+    reports_meta = db_session.execute(
+        select(FieldReport.user_id, FieldReport.nks_id, FieldReport.tanggal_kunjungan)
+        .order_by(FieldReport.tanggal_kunjungan.desc(), FieldReport.id.desc())
+    ).all()
+
+    count_by_user: dict[int, int] = {}
+    latest_by_user: dict[int, date] = {}
+    reported_nks_by_user: dict[int, set[int]] = {}
+    for uid, nid, tgl in reports_meta:
+        count_by_user[uid] = count_by_user.get(uid, 0) + 1
+        if tgl and (uid not in latest_by_user or tgl > latest_by_user[uid]):
+            latest_by_user[uid] = tgl
+        if nid is not None:
+            reported_nks_by_user.setdefault(uid, set()).add(nid)
+
+    rows: list[dict[str, object]] = []
+    pml_total = pml_submitted = ppl_total = ppl_submitted = 0
+
+    for officer in officers:
+        seen_nks_ids: set[int] = set()
+        nks_items: list[dict[str, object]] = []
+        kecamatans: list[str] = []
+        rep_nks_set = reported_nks_by_user.get(officer.id, set())
+
+        for assign in officer.active_nks_assignments:
+            if assign.nks and assign.nks_id not in seen_nks_ids:
+                seen_nks_ids.add(assign.nks_id)
+                nks_items.append(
+                    {
+                        "kode_nks": assign.nks.kode_nks,
+                        "kecamatan": assign.nks.kecamatan,
+                        "reported": assign.nks_id in rep_nks_set,
+                    }
+                )
+                if assign.nks.kecamatan not in kecamatans:
+                    kecamatans.append(assign.nks.kecamatan)
+
+        rep_count = count_by_user.get(officer.id, 0)
+        has_submitted = rep_count > 0
+        covered_nks = sum(1 for item in nks_items if item["reported"])
+        latest_dt = latest_by_user.get(officer.id)
+
+        if officer.role == User.ROLE_PML:
+            pml_total += 1
+            if has_submitted:
+                pml_submitted += 1
+        else:
+            ppl_total += 1
+            if has_submitted:
+                ppl_submitted += 1
+
+        rows.append(
+            {
+                "id": officer.id,
+                "name": officer.name,
+                "kode_petugas": officer.kode_petugas or "-",
+                "role": officer.role,
+                "role_label": "PML" if officer.role == User.ROLE_PML else "PPL",
+                "nks_items": nks_items,
+                "nks_search": " ".join(f"{x['kode_nks']} {x['kecamatan']}" for x in nks_items),
+                "kecamatan_text": ", ".join(kecamatans) if kecamatans else "-",
+                "total_nks": len(nks_items),
+                "covered_nks": covered_nks,
+                "report_count": rep_count,
+                "has_submitted": has_submitted,
+                "latest_date": format_id_datetime(latest_dt, "short_date") if latest_dt else "-",
+            }
+        )
+
+    rows.sort(key=lambda r: (bool(r["has_submitted"]), str(r["role"]), str(r["kode_petugas"]), str(r["name"])))
+    summary = {
+        "pml_total": pml_total,
+        "pml_submitted": pml_submitted,
+        "pml_pending": max(0, pml_total - pml_submitted),
+        "ppl_total": ppl_total,
+        "ppl_submitted": ppl_submitted,
+        "ppl_pending": max(0, ppl_total - ppl_submitted),
+        "total_petugas": len(rows),
+        "total_submitted": pml_submitted + ppl_submitted,
+        "total_pending": max(0, len(rows) - (pml_submitted + ppl_submitted)),
+    }
+    return rows, summary
+
+
 @kegiatan_bp.route("/laporan-kegiatan", methods=["GET"])
 @role_required(User.ROLE_ADMIN, User.ROLE_SUPERVISOR, User.ROLE_PJ_SPKRT, User.ROLE_PML, User.ROLE_PPL)
 def kegiatan_index():
@@ -399,12 +493,19 @@ def kegiatan_index():
     nks_list = list(db_session.scalars(nks_stmt).all())
     kecamatans = sorted({n.kecamatan for n in nks_list})
 
+    compliance_rows: list[dict[str, object]] = []
+    compliance_summary: dict[str, int] = {}
+    if user.is_global_viewer():
+        compliance_rows, compliance_summary = _build_field_report_compliance()
+
     return render_template(
         "tilik/kegiatan/index.html",
         reports=reports,
         nks_list=nks_list,
         kecamatans=kecamatans,
         default_anggaran=_get_default_anggaran(),
+        compliance_rows=compliance_rows,
+        compliance_summary=compliance_summary,
         filters={"peran": peran, "kecamatan": kecamatan, "nks_id": nks_id, "search": search},
     )
 
