@@ -3,15 +3,16 @@
 <head>
     <meta charset="utf-8">
     <title>Laporan Pendataan SPKRT #{{ report.id }}</title>
+    {% set ly = layout | default({}) %}
     <style>
         @page {
             size: A4 portrait;
-            margin: 12mm 13mm 12mm 13mm;
+            margin: 8.5mm 10mm 8.5mm 10mm;
         }
         body {
             font-family: Helvetica, Arial, sans-serif;
-            font-size: 8.5pt;
-            line-height: 1.38;
+            font-size: {{ ly.get('font_size', '8.8pt') }};
+            line-height: {{ ly.get('line_height', '1.44') }};
             color: #181614;
             margin: 0;
         }
@@ -20,36 +21,36 @@
         }
         .header-brand {
             border-bottom: 2px solid #C2410C;
-            padding-bottom: 6px;
-            margin-bottom: 8px;
+            padding-bottom: 8px;
+            margin-bottom: 10px;
         }
         .doc-title {
             text-align: center;
-            font-size: 11.5pt;
+            font-size: 12.5pt;
             font-weight: bold;
-            letter-spacing: 0.4px;
+            letter-spacing: 0.5px;
             color: #181614;
-            margin: 6px 0 9px 0;
+            margin: 8px 0 12px 0;
             text-transform: uppercase;
         }
         .sheet {
             width: 100%;
-            margin-bottom: 7px;
+            margin-bottom: {{ ly.get('sheet_mb', '10px') }};
         }
         .sheet td, .sheet th {
             border: 1px solid #443C32;
-            padding: 4px 6px;
+            padding: {{ ly.get('td_pad_v', '5px') }} 8px;
             vertical-align: top;
-            font-size: 8.2pt;
+            font-size: {{ ly.get('cell_font_size', '8.6pt') }};
             color: #181614;
         }
         .section-row td, .section-row th {
             background-color: #FEF3C7;
             color: #9A3412;
             font-weight: bold;
-            font-size: 8.5pt;
+            font-size: {{ ly.get('sec_font', '9pt') }};
             text-align: left;
-            padding: 4px 7px;
+            padding: {{ ly.get('td_pad_v', '5px') }} 8px;
             border: 1px solid #443C32;
             border-left: 3px solid #C2410C;
         }
@@ -58,7 +59,7 @@
             color: #181614;
             font-weight: bold;
             text-align: center;
-            padding: 4px 6px;
+            padding: {{ ly.get('td_pad_v', '5px') }} 7px;
         }
         .lbl {
             font-weight: bold;
@@ -80,10 +81,10 @@
             text-align: center;
             vertical-align: middle;
             padding: 4px;
-            height: 48px;
+            height: {{ ly.get('sig_h', '56px') }};
         }
         .check-item {
-            margin-bottom: 2px;
+            margin-bottom: {{ ly.get('check_mb', '3.5px') }};
         }
         .check-mark {
             font-weight: bold;
@@ -91,23 +92,23 @@
         }
         .photo-cell {
             width: 50%;
-            height: 148px;
+            height: {{ ly.get('photo_cell_h', 216) }}px;
             text-align: center;
             vertical-align: middle;
             background-color: #FAF8F4;
-            padding: 6px;
+            padding: 4px;
         }
         .photo-caption-row td {
             background-color: #FFFFFF;
             text-align: center;
             font-weight: bold;
-            font-size: 8.2pt;
+            font-size: {{ ly.get('cell_font_size', '8.6pt') }};
             color: #181614;
-            padding: 4px 6px;
+            padding: {{ ly.get('td_pad_v', '5px') }} 8px;
         }
         .foot-note {
-            margin-top: 5px;
-            font-size: 7.5pt;
+            margin-top: {{ ly.get('foot_mt', '7px') }};
+            font-size: 8pt;
             color: #57534E;
             text-align: right;
         }
@@ -117,19 +118,19 @@
     <div class="header-brand">
         <table cellspacing="0" cellpadding="0">
             <tr>
-                <td style="width: 48px; vertical-align: middle; text-align: left;">
+                <td style="width: 54px; vertical-align: middle; text-align: left;">
                     {% if bps_logo_data_uri %}
-                    <img src="{{ bps_logo_data_uri }}" width="38" height="38" alt="Logo BPS">
+                    <img src="{{ bps_logo_data_uri }}" width="46" height="46" alt="Logo BPS">
                     {% endif %}
                 </td>
                 <td style="vertical-align: middle; text-align: center; padding: 0 8px;">
-                    <div style="font-size: 10pt; font-weight: bold; color: #181614;">BADAN PUSAT STATISTIK KABUPATEN KARANGANYAR</div>
-                    <div style="font-size: 7.8pt; color: #57534E; margin-top: 1px;">TILIK-SPKRT 2027 &middot; Laporan Pendataan &amp; Pengawasan Lapangan ({{ report.peran_label() }})</div>
-                    <div style="font-size: 7.5pt; color: #57534E; margin-top: 1px;">NKS: {{ report.nks.kode_nks if report.nks else '-' }} &middot; Kecamatan: {{ report.kecamatan }}</div>
+                    <div style="font-size: 10.8pt; font-weight: bold; color: #181614;">BADAN PUSAT STATISTIK KABUPATEN KARANGANYAR</div>
+                    <div style="font-size: 8.2pt; color: #57534E; margin-top: 2px;">TILIK-SPKRT 2027 &middot; Laporan Pendataan &amp; Pengawasan Lapangan ({{ report.peran_label() }})</div>
+                    <div style="font-size: 8pt; color: #57534E; margin-top: 2px;">NKS: {{ report.nks.kode_nks if report.nks else '-' }} &middot; Kecamatan: {{ report.kecamatan }}</div>
                 </td>
-                <td style="width: 48px; vertical-align: middle; text-align: right;">
+                <td style="width: 54px; vertical-align: middle; text-align: right;">
                     {% if logo_data_uri %}
-                    <img src="{{ logo_data_uri }}" width="38" height="38" alt="Logo TILIK">
+                    <img src="{{ logo_data_uri }}" width="46" height="46" alt="Logo TILIK">
                     {% endif %}
                 </td>
             </tr>
@@ -166,7 +167,7 @@
                 {% if signature_pdf %}
                 <img src="{{ signature_pdf.uri }}" width="{{ signature_pdf.w }}" height="{{ signature_pdf.h }}" alt="Tanda Tangan Petugas">
                 {% else %}
-                <span style="color: #78716C; font-size: 7.5pt;">(Belum ditandatangani secara digital)</span>
+                <span style="color: #78716C; font-size: 7.8pt;">-</span>
                 {% endif %}
             </td>
         </tr>

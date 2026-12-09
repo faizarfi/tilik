@@ -467,20 +467,112 @@ class PdfReportService:
     @classmethod
     def render_field_report_pdf(cls, report: FieldReport) -> tuple[bytes, str]:
         now = now_wib()
-        sig_pdf = cls.private_image_pdf_meta(report.signature_path, max_w=130, max_h=44)
-        foto1_pdf = cls.private_image_pdf_meta(report.foto_1_path, max_w=220, max_h=136)
-        foto2_pdf = cls.private_image_pdf_meta(report.foto_2_path, max_w=220, max_h=136)
-        html = render_template(
-            "tilik/pdf/field_report.html",
-            logo_data_uri=cls.logo_data_uri(),
-            bps_logo_data_uri=cls.bps_logo_data_uri(),
-            report=report,
-            signature_pdf=sig_pdf,
-            foto1_pdf=foto1_pdf,
-            foto2_pdf=foto2_pdf,
-            permasalahan_options=FieldReport.PERMASALAHAN_OPTIONS,
-            generated_at=now,
-        )
+        items = report.kegiatan_items_list
+        item_count = max(1, len(items))
+        text_chars = sum(
+            len(str(r.get("tempat", ""))) + len(str(r.get("detail", ""))) + len(str(r.get("keterangan", "")))
+            for r in items
+        ) + len(report.permasalahan_lainnya or "") + len(report.tujuan or "")
+
+        presets = [
+            {
+                "name": "xl",
+                "photo_max_w": 344,
+                "photo_max_h": 226,
+                "photo_cell_h": 234,
+                "font_size": "8.9pt",
+                "cell_font_size": "8.7pt",
+                "line_height": "1.46",
+                "td_pad_v": "5.5px",
+                "sheet_mb": "11px",
+                "sec_font": "9.1pt",
+                "sig_h": "60px",
+                "check_mb": "4px",
+                "foot_mt": "8px",
+            },
+            {
+                "name": "lg",
+                "photo_max_w": 342,
+                "photo_max_h": 208,
+                "photo_cell_h": 216,
+                "font_size": "8.8pt",
+                "cell_font_size": "8.6pt",
+                "line_height": "1.44",
+                "td_pad_v": "5px",
+                "sheet_mb": "10px",
+                "sec_font": "9pt",
+                "sig_h": "56px",
+                "check_mb": "3.5px",
+                "foot_mt": "7px",
+            },
+            {
+                "name": "md",
+                "photo_max_w": 330,
+                "photo_max_h": 182,
+                "photo_cell_h": 190,
+                "font_size": "8.6pt",
+                "cell_font_size": "8.3pt",
+                "line_height": "1.40",
+                "td_pad_v": "4.5px",
+                "sheet_mb": "8px",
+                "sec_font": "8.7pt",
+                "sig_h": "50px",
+                "check_mb": "3px",
+                "foot_mt": "6px",
+            },
+            {
+                "name": "compact",
+                "photo_max_w": 300,
+                "photo_max_h": 152,
+                "photo_cell_h": 160,
+                "font_size": "8.4pt",
+                "cell_font_size": "8.1pt",
+                "line_height": "1.36",
+                "td_pad_v": "4px",
+                "sheet_mb": "6px",
+                "sec_font": "8.5pt",
+                "sig_h": "46px",
+                "check_mb": "2px",
+                "foot_mt": "5px",
+            },
+        ]
+
+        if item_count <= 2 and text_chars < 550:
+            candidate_presets = presets
+        elif item_count <= 4 and text_chars < 850:
+            candidate_presets = presets[1:]
+        else:
+            candidate_presets = presets[2:]
+
+        logo_uri = cls.logo_data_uri()
+        bps_uri = cls.bps_logo_data_uri()
+        sig_pdf = cls.private_image_pdf_meta(report.signature_path, max_w=175, max_h=54)
+
+        pdf_bytes = b""
+        for idx, preset in enumerate(candidate_presets):
+            foto1_pdf = cls.private_image_pdf_meta(
+                report.foto_1_path, max_w=preset["photo_max_w"], max_h=preset["photo_max_h"]
+            )
+            foto2_pdf = cls.private_image_pdf_meta(
+                report.foto_2_path, max_w=preset["photo_max_w"], max_h=preset["photo_max_h"]
+            )
+            html = render_template(
+                "tilik/pdf/field_report.html",
+                logo_data_uri=logo_uri,
+                bps_logo_data_uri=bps_uri,
+                report=report,
+                signature_pdf=sig_pdf,
+                foto1_pdf=foto1_pdf,
+                foto2_pdf=foto2_pdf,
+                layout=preset,
+                permasalahan_options=FieldReport.PERMASALAHAN_OPTIONS,
+                generated_at=now,
+            )
+            pdf_bytes = cls.render_html_to_pdf_bytes(html)
+            page_count = len(re.findall(br"/Type\s*/Page\b(?!s)", pdf_bytes))
+            if page_count <= 1 or idx == len(candidate_presets) - 1:
+                break
+
         date_part = report.tanggal_kunjungan.strftime("%Y%m%d") if report.tanggal_kunjungan else now.strftime("%Y%m%d")
         filename = f"laporan-pendataan-spkrt-{report.id}-{date_part}.pdf"
-        return cls.render_html_to_pdf_bytes(html), filename
+        return pdf_bytes, filename

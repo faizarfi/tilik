@@ -170,13 +170,9 @@ def _validate_and_save_field_report(user: User, report: FieldReport | None = Non
     if PrivacyValidationService.find_violating_fields(pii_fields):
         errors.append(PrivacyValidationService.BLOCKED_MESSAGE)
 
-    has_sig_canvas = sig_data.startswith("data:image/")
-    has_existing_sig = bool(report and report.signature_path)
     has_existing_f1 = bool(report and report.foto_1_path)
     has_existing_f2 = bool(report and report.foto_2_path)
 
-    if not (has_sig_file or has_sig_canvas or has_existing_sig):
-        errors.append("Tanda tangan petugas wajib diisi (gambar di kanvas atau unggah file tanda tangan).")
     if not (has_photo_1 or has_existing_f1):
         errors.append("Bukti Foto Kegiatan 1 wajib diunggah.")
     if not (has_photo_2 or has_existing_f2):
