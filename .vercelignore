@@ -1,0 +1,15 @@
+.git/
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+Daftar_Akun_*.xlsx
+*.log
+storage_private/
+Dockerfile
+.dockerignore
+README.md
+docomentasion.md
+passenger_wsgi.py

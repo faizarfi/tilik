@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import io
 from typing import Any
 
-from flask import abort, current_app, flash, redirect, render_template, request, send_file, url_for
+from flask import abort, current_app, flash, redirect, render_template, request, url_for
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
@@ -25,7 +24,14 @@ from ..services.dashboard_service import DashboardService
 from ..services.pdf_service import PdfReportService
 from ..services.resume_service import ResumeProblemService
 from ..services.webentry_service import WebentryService
-from ._helpers import flash_errors, get_or_404, pdf_download_response, save_old_input, validate_uploaded_image
+from ._helpers import (
+    flash_errors,
+    get_or_404,
+    pdf_download_response,
+    private_bytes_response,
+    save_old_input,
+    validate_uploaded_image,
+)
 
 
 @monitoring_bp.route("/monitoring", methods=["GET"])
@@ -640,4 +646,9 @@ def batch_proof(batch_id: int):
 
     data, _ = loaded
     filename = f"bukti-batch-{batch.nks.kode_nks}-{batch.bulan}.pdf"
-    return send_file(io.BytesIO(data), mimetype="application/pdf", as_attachment=False, download_name=filename)
+    return private_bytes_response(
+        data,
+        "application/pdf",
+        rel_path=batch.proof_pdf_path,
+        download_name=filename,
+    )

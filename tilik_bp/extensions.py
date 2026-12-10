@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from flask import current_app, g, request, session, url_for
+from flask.sessions import SecureCookieSessionInterface
 from flask_login import LoginManager, current_user as fl_current_user, login_user as fl_login_user, logout_user as fl_logout_user
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import create_engine, event, func, select
@@ -18,6 +19,14 @@ from .config import build_mysql_uri, resolve_storage_dir
 
 class Base(DeclarativeBase):
     pass
+
+
+class _StatelessAssetSessionInterface(SecureCookieSessionInterface):
+    def save_session(self, app, sess, response):
+        if request.endpoint == "tilik.static" and response.status_code < 400:
+            response.vary.discard("Cookie")
+            return
+        super().save_session(app, sess, response)
 
 
 csrf = CSRFProtect()
@@ -104,6 +113,7 @@ def init_tilik_extensions(app) -> None:
                         break
             if not ca_path:
                 try:
+                    # pyrefly: ignore[missing-import]
                     import certifi
 
                     ca_path = certifi.where()
@@ -160,6 +170,9 @@ def init_tilik_extensions(app) -> None:
         app.extensions["tilik_owns_login_manager"] = True
     else:
         app.extensions["tilik_owns_login_manager"] = False
+
+    if type(app.session_interface) is SecureCookieSessionInterface:
+        app.session_interface = _StatelessAssetSessionInterface()
 
     app.extensions["tilik_initialized"] = True
 

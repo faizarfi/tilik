@@ -100,7 +100,7 @@
                     {% endif %}
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                         {% if b and b.proof_pdf_path %}
-                        <a href="{{ url_for('tilik.batch_proof', batch_id=b.id) }}" target="_blank" class="tilik-btn-secondary min-h-[44px] text-xs">Bukti PDF</a>
+                        <a href="{{ url_for('tilik.batch_proof', batch_id=b.id, v=(b.proof_pdf_path | media_v)) }}" target="_blank" class="tilik-btn-secondary min-h-[44px] text-xs">Bukti PDF</a>
                         {% else %}
                         <span></span>
                         {% endif %}
@@ -160,7 +160,7 @@
                                     {{ b.checker.name if b.checker else '-' }} | {{ b.checked_at | id_dt('compact') if b.checked_at else '' }}
                                 </p>
                                 {% if b.proof_pdf_path %}
-                                <a href="{{ url_for('tilik.batch_proof', batch_id=b.id) }}" target="_blank" class="mt-1 inline-block text-[11px] font-semibold text-[#FBBF24] hover:underline">
+                                <a href="{{ url_for('tilik.batch_proof', batch_id=b.id, v=(b.proof_pdf_path | media_v)) }}" target="_blank" class="mt-1 inline-block text-[11px] font-semibold text-[#FBBF24] hover:underline">
                                     Lihat Bukti PDF
                                 </a>
                                 {% endif %}

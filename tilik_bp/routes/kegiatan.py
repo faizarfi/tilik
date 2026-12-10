@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 from datetime import date
-import io
 
-from flask import abort, current_app, flash, redirect, render_template, request, send_file, url_for
+from flask import abort, current_app, flash, redirect, render_template, request, url_for
 from sqlalchemy import and_, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import selectinload
@@ -31,7 +30,14 @@ from ..security import (
     tilik_login_required,
 )
 from ..services.pdf_service import PdfReportService
-from ._helpers import flash_errors, get_or_404, pdf_download_response, save_old_input, validate_uploaded_image
+from ._helpers import (
+    flash_errors,
+    get_or_404,
+    pdf_download_response,
+    private_bytes_response,
+    save_old_input,
+    validate_uploaded_image,
+)
 
 
 _SETTINGS_TABLE_READY_ENGINES: set[int] = set()
@@ -693,7 +699,7 @@ def kegiatan_media(report_id: int, slot: str):
         abort(404, "Lampiran belum tersedia.")
 
     data, mime = loaded
-    return send_file(io.BytesIO(data), mimetype=mime or "application/octet-stream")
+    return private_bytes_response(data, mime, rel_path=rel_path)
 
 
 @kegiatan_bp.route("/laporan-kegiatan/<int:report_id>/delete", methods=["POST", "DELETE"])
@@ -943,10 +949,10 @@ def insiden_proof(incident_id: int):
         abort(404, "File PDF bukti foto insiden belum tersedia.")
 
     data, _ = loaded
-    return send_file(
-        io.BytesIO(data),
-        mimetype="application/pdf",
-        as_attachment=False,
+    return private_bytes_response(
+        data,
+        "application/pdf",
+        rel_path=incident.proof_pdf_path,
         download_name=f"bukti-foto-insiden-{incident.id}.pdf",
     )
 

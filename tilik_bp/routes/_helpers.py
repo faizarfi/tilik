@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import hashlib
 import io
 from pathlib import Path
 from typing import Any
 
-from flask import Response, abort, flash, g, make_response, request, session
+from flask import Response, abort, flash, g, make_response, request, send_file, session
 from PIL import Image, UnidentifiedImageError
 from werkzeug.datastructures import FileStorage
 
@@ -83,6 +84,36 @@ def validate_uploaded_csv(file: FileStorage | None) -> tuple[bool, str | None]:
     if len(raw) > 2 * 1024 * 1024:
         return False, "Ukuran file maksimal 2 MB."
     return True, None
+
+
+def media_version_token(rel_path: str | None) -> str | None:
+    if not rel_path:
+        return None
+    stem = Path(rel_path).stem.strip()
+    return stem or None
+
+
+def private_bytes_response(
+    data: bytes,
+    mime: str | None,
+    *,
+    rel_path: str | None = None,
+    download_name: str | None = None,
+    as_attachment: bool = False,
+) -> Response:
+    resp = send_file(
+        io.BytesIO(data),
+        mimetype=mime or "application/octet-stream",
+        as_attachment=as_attachment,
+        download_name=download_name,
+        conditional=False,
+    )
+    digest_seed = f"{rel_path or ''}:{len(data)}:".encode("utf-8") + data[:2048]
+    resp.set_etag(hashlib.sha256(digest_seed).hexdigest()[:16])
+    max_age = 86400 if (request.args.get("v") or "").strip() else 300
+    resp.headers["Cache-Control"] = f"private, max-age={max_age}"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp.make_conditional(request)
 
 
 def pdf_download_response(pdf_bytes: bytes, filename: str, inline: bool = False) -> Response:

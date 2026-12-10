@@ -122,7 +122,7 @@
                         <div class="flex flex-wrap gap-1.5">
                             <a href="{{ url_for('tilik.insiden_pdf', incident_id=inc.id) }}" class="tilik-btn-secondary min-h-[44px] px-3 py-1 text-xs">PDF Laporan</a>
                             {% if inc.proof_pdf_path %}
-                            <a href="{{ url_for('tilik.insiden_proof', incident_id=inc.id) }}" target="_blank" class="tilik-btn-secondary min-h-[44px] px-3 py-1 text-xs">Bukti Foto PDF</a>
+                            <a href="{{ url_for('tilik.insiden_proof', incident_id=inc.id, v=(inc.proof_pdf_path | media_v)) }}" target="_blank" class="tilik-btn-secondary min-h-[44px] px-3 py-1 text-xs">Bukti Foto PDF</a>
                             {% endif %}
                             {% if tilik_user.has_role(['admin', 'pj_spkrt']) %}
                             <button type="button" @click="editStatus = !editStatus" class="tilik-btn-gold min-h-[44px] px-3 py-1 text-xs">

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+from functools import lru_cache
 import io
 import mimetypes
 import re
@@ -336,20 +337,21 @@ class PdfReportService:
         }
 
     @staticmethod
-    def logo_data_uri() -> str | None:
-        logo_path = PACKAGE_DIR / "static" / "images" / "tilik-logo-mark.png"
+    @lru_cache(maxsize=2)
+    def _static_png_data_uri(filename: str) -> str | None:
+        logo_path = PACKAGE_DIR / "static" / "images" / filename
         if not logo_path.is_file():
             return None
         data = logo_path.read_bytes()
         return f"data:image/png;base64,{base64.b64encode(data).decode('ascii')}"
 
-    @staticmethod
-    def bps_logo_data_uri() -> str | None:
-        logo_path = PACKAGE_DIR / "static" / "images" / "bps-logo.png"
-        if not logo_path.is_file():
-            return None
-        data = logo_path.read_bytes()
-        return f"data:image/png;base64,{base64.b64encode(data).decode('ascii')}"
+    @classmethod
+    def logo_data_uri(cls) -> str | None:
+        return cls._static_png_data_uri("tilik-logo-mark.png")
+
+    @classmethod
+    def bps_logo_data_uri(cls) -> str | None:
+        return cls._static_png_data_uri("bps-logo.png")
 
     @staticmethod
     def render_html_to_pdf_bytes(html: str) -> bytes:
